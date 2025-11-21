@@ -9,6 +9,17 @@ ECO-SWARM 是一個互動式群體模擬系統，用來展示：
 
 ---
 
+## 🐟 Fish Archetypes / 魚種
+- 五種小魚（Navigator、Scout、Anchor、Trickster、Protector），各自擁有不同的速度、視野、混沌度等偏好。
+- 透過「Fish Mix」滑桿可以調整各魚種的生成比例（數值會自動正規化顯示百分比）。
+- **Navigator（blue）**：穩定、略快，高分離與高對齊，視野寬、慣性高、混沌低，擅長保持隊形。
+- **Scout（yellow）**：最快之一，分離與對齊較低但視野極廣，慣性低、混沌高，常突破隊形探索。
+- **Anchor（green）**：速度較慢，分離和凝聚都強、慣性最高、混沌很低，是群體的穩定核心。
+- **Trickster（purple）**：最高速度與混沌，分離/對齊/凝聚都低，行為詭譎、最容易脫隊。
+- **Protector（red）**：平衡型，分離與凝聚偏高、視野廣、混沌低中等，傾向在群邊維持距離。
+
+---
+
 ## 🖱️ Controls / 操作方式
 
 | Action | Effect |

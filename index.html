@@ -192,6 +192,41 @@
                 <input type="range" id="slider-disturb" min="1" max="20" step="1" value="5.0">
             </div>
 
+            <div class="section-title">Fish Mix</div>
+            <div class="space-y-2">
+                <div>
+                    <label class="flex justify-between text-xs font-semibold mb-1">
+                        Navigator（blue） <span id="val-type-0">20%</span>
+                    </label>
+                    <input type="range" id="slider-type-0" min="0" max="100" step="1" value="20">
+                </div>
+                <div>
+                    <label class="flex justify-between text-xs font-semibold mb-1">
+                        Scout（yellow） <span id="val-type-1">20%</span>
+                    </label>
+                    <input type="range" id="slider-type-1" min="0" max="100" step="1" value="20">
+                </div>
+                <div>
+                    <label class="flex justify-between text-xs font-semibold mb-1">
+                        Anchor（green） <span id="val-type-2">20%</span>
+                    </label>
+                    <input type="range" id="slider-type-2" min="0" max="100" step="1" value="20">
+                </div>
+                <div>
+                    <label class="flex justify-between text-xs font-semibold mb-1">
+                        Trickster（purple） <span id="val-type-3">20%</span>
+                    </label>
+                    <input type="range" id="slider-type-3" min="0" max="100" step="1" value="20">
+                </div>
+                <div>
+                    <label class="flex justify-between text-xs font-semibold mb-1">
+                        Protector（red） <span id="val-type-4">20%</span>
+                    </label>
+                    <input type="range" id="slider-type-4" min="0" max="100" step="1" value="20">
+                </div>
+                <p class="text-[0.68rem] text-slate-400">比例會自動正規化，用 % 顯示目前分佈。</p>
+            </div>
+
             <!-- Buttons -->
             <div class="border-t border-slate-700 pt-4 flex gap-2">
                 <button id="btn-reset" class="flex-1 bg-red-500 hover:bg-red-600 text-white py-1 px-2 rounded text-sm transition">Reset</button>
@@ -259,19 +294,112 @@
             separationRadius: 25,
             debug: false
         };
+        CONFIG.speciesWeights = [20, 20, 20, 20, 20];
+
+        // Distinct fish archetypes with subtle behavior differences
+        const FISH_TYPES = [
+            {
+            name: 'Navigator',
+            hueRange: [205, 220],   // 深藍
+            speed: 1.1,
+            separation: 1.2,
+            alignment: 1.4,
+            cohesion: 0.9,
+            perception: 1.3,
+            inertia: 1.2,
+            chaos: 0.3,
+            size: 1.15
+            },
+            {
+            name: 'Scout',
+            hueRange: [45, 65],   // 黃
+            speed: 1.3,
+            separation: 0.9,
+            alignment: 0.7,
+            cohesion: 0.6,
+            perception: 1.5,
+            inertia: 0.75,
+            chaos: 1.7,
+            size: 0.9
+            },
+            {
+            name: 'Anchor',
+            hueRange: [125, 145],   // 綠
+            speed: 0.75,
+            separation: 1.4,
+            alignment: 0.9,
+            cohesion: 1.8,
+            perception: 1.1,
+            inertia: 1.35,
+            chaos: 0.25,
+            size: 1.3
+            },
+            {
+            name: 'Trickster',
+            hueRange: [275, 295],   // 紫
+            speed: 1.6,
+            separation: 0.5,
+            alignment: 0.3,
+            cohesion: 0.4,
+            perception: 1.0,
+            inertia: 0.5,
+            chaos: 2.2,
+            size: 1.0
+            },
+            {
+            name: 'Protector',
+            hueRange: [350, 10],   // 紅
+            speed: 1.0,
+            separation: 1.7,
+            alignment: 1.1,
+            cohesion: 1.2,
+            perception: 1.4,
+            inertia: 1.1,
+            chaos: 0.6,
+            size: 1.2
+            },
+        ];
+
+        function normalizedWeights() {
+            const sum = CONFIG.speciesWeights.reduce((a, b) => a + b, 0);
+            if (sum <= 0) {
+                const fallback = 1 / FISH_TYPES.length;
+                return FISH_TYPES.map(() => fallback);
+            }
+            return CONFIG.speciesWeights.map(w => w / sum);
+        }
+
+        function pickFishProfile() {
+            const weights = normalizedWeights();
+            const r = Math.random();
+            let acc = 0;
+            for (let i = 0; i < weights.length; i++) {
+                acc += weights[i];
+                if (r <= acc) return FISH_TYPES[i];
+            }
+            return FISH_TYPES[FISH_TYPES.length - 1];
+        }
+
+        function randomHueInRange(range) {
+            const [min, max] = range;
+            if (max >= min) return min + Math.random() * (max - min);
+            const span = (360 - min) + max;
+            return (min + Math.random() * span) % 360;
+        }
 
         // --- Agent Class ---
         class Agent {
-            constructor(id, x, y) {
+            constructor(id, x, y, profile) {
                 this.id = id;
                 this.pos = new Vector(x, y);
                 this.vel = Vector.random2D().mult(Math.random() * 2 + 1);
                 this.acc = new Vector(0, 0);
-                this.r = 3; 
+                this.profile = profile || pickFishProfile();
+                this.r = 3 * this.profile.size; 
                 
                 // Properties
                 this.isLeader = Math.random() < 0.05; 
-                this.hue = this.isLeader ? 45 : Math.random() * 60 + 180; 
+                this.hue = this.isLeader ? 45 : randomHueInRange(this.profile.hueRange); 
                 this.state = 'normal'; 
             }
 
@@ -283,14 +411,15 @@
             }
 
             isInFOV(targetPos) {
-                if (CONFIG.fieldOfView >= 360) return true;
+                const fieldOfView = CONFIG.fieldOfView * this.profile.perception;
+                if (fieldOfView >= 360) return true;
                 let toTarget = Vector.sub(targetPos, this.pos);
                 let heading = this.vel.heading();
                 let angleToTarget = toTarget.heading();
                 let diff = angleToTarget - heading;
                 while (diff <= -Math.PI) diff += Math.PI * 2;
                 while (diff > Math.PI) diff -= Math.PI * 2;
-                let halfFOV = (CONFIG.fieldOfView * Math.PI / 180) / 2;
+                let halfFOV = (fieldOfView * Math.PI / 180) / 2;
                 return Math.abs(diff) < halfFOV;
             }
 
@@ -303,8 +432,11 @@
                 let total = 0;
                 let leaderCount = 0;
 
-                let perceptionSq = CONFIG.perceptionRadius * CONFIG.perceptionRadius;
-                let separationSq = CONFIG.separationRadius * CONFIG.separationRadius;
+                const perceptionRadius = CONFIG.perceptionRadius * this.profile.perception;
+                const separationRadius = CONFIG.separationRadius * this.profile.separation;
+                const perceptionSq = perceptionRadius * perceptionRadius;
+                const separationSq = separationRadius * separationRadius;
+                const maxSpeed = CONFIG.maxSpeed * this.profile.speed;
 
                 for (let other of agents) {
                     if (other === this) continue;
@@ -339,39 +471,40 @@
                 if (total > 0) {
                     sep.div(total);
                     if (sep.mag() > 0) {
-                        sep.setMag(CONFIG.maxSpeed);
+                        sep.setMag(maxSpeed);
                         sep.sub(this.vel);
                         sep.limit(CONFIG.maxForce * 2); 
                     }
 
                     ali.div(total);
-                    ali.setMag(CONFIG.maxSpeed);
+                    ali.setMag(maxSpeed);
                     ali.sub(this.vel);
                     ali.limit(CONFIG.maxForce);
 
                     coh.div(total);
                     coh.sub(this.pos);
-                    coh.setMag(CONFIG.maxSpeed);
+                    coh.setMag(maxSpeed);
                     coh.sub(this.vel);
                     coh.limit(CONFIG.maxForce);
                 }
 
-                sep.mult(CONFIG.separationWeight);
-                ali.mult(CONFIG.alignmentWeight);
-                coh.mult(CONFIG.cohesionWeight * CONFIG.groupAffinity);
+                sep.mult(CONFIG.separationWeight * this.profile.separation);
+                ali.mult(CONFIG.alignmentWeight * this.profile.alignment);
+                coh.mult(CONFIG.cohesionWeight * CONFIG.groupAffinity * this.profile.cohesion);
 
                 if (leaderCount > 0) {
                     leaderForce.div(leaderCount);
-                    leaderForce.setMag(CONFIG.maxSpeed);
+                    leaderForce.setMag(maxSpeed);
                     leaderForce.sub(this.vel);
                     leaderForce.limit(CONFIG.maxForce);
                     leaderForce.mult(CONFIG.leaderInfluence * 2.0); 
                     this.acc.add(leaderForce);
                 }
 
-                if (CONFIG.chaos > 0) {
+                const chaosBias = CONFIG.chaos * this.profile.chaos;
+                if (chaosBias > 0) {
                     let noise = Vector.random2D();
-                    noise.mult(CONFIG.chaos * 0.5);
+                    noise.mult(chaosBias * 0.5);
                     this.acc.add(noise);
                 }
 
@@ -429,17 +562,18 @@
             }
 
             update() {
+                const maxSpeed = CONFIG.maxSpeed * this.profile.speed;
                 let desiredVel = this.vel.copy().add(this.acc);
-                desiredVel.limit(CONFIG.maxSpeed); 
+                desiredVel.limit(maxSpeed); 
 
-                let inertia = CONFIG.inertia;
-                // If in panic, reduce inertia (more erratic)
+                let inertia = Math.min(0.99, CONFIG.inertia * this.profile.inertia);
+                // If in panic, reduce inertia (more erratic) regardless of profile
                 if (this.state === 'panic') inertia *= 0.5;
 
                 this.vel.x = this.vel.x * inertia + desiredVel.x * (1 - inertia);
                 this.vel.y = this.vel.y * inertia + desiredVel.y * (1 - inertia);
                 
-                this.vel.limit(CONFIG.maxSpeed * (this.state === 'panic' ? 1.5 : 1.0)); 
+                this.vel.limit(maxSpeed * (this.state === 'panic' ? 1.5 : 1.0)); 
 
                 this.pos.add(this.vel);
                 this.acc.mult(0);
@@ -461,12 +595,20 @@
                     ctx.fillStyle = `hsla(${this.hue}, 80%, 60%, 1)`;
                 }
 
+                let size = this.isLeader ? this.r * 1.6 : this.r;
+                let tail = size * 1.5;
+
                 ctx.beginPath();
-                let size = this.isLeader ? this.r * 1.5 : this.r; 
+
                 ctx.moveTo(size * 2, 0);
-                ctx.lineTo(-size, -size);
-                ctx.lineTo(-size, size);
+                ctx.quadraticCurveTo(0, -size, -size, -size * 0.5);
+                ctx.lineTo(-size * 1.5, -tail);
+                ctx.lineTo(-size * 2, 0);
+                ctx.lineTo(-size * 1.5, tail);
+                ctx.lineTo(-size, size * 0.5);
+                ctx.quadraticCurveTo(0, size, size * 2, 0);
                 ctx.closePath();
+
                 ctx.fill();
                 
                 if (this.isLeader) {
@@ -503,7 +645,7 @@
             disturbances = [];
             attractors = [];
             for (let i = 0; i < CONFIG.agentCount; i++) {
-                agents.push(new Agent(i, Math.random() * canvas.width, Math.random() * canvas.height));
+                agents.push(new Agent(i, Math.random() * canvas.width, Math.random() * canvas.height, pickFishProfile()));
             }
             updateStats();
         }
@@ -627,6 +769,22 @@
             });
         };
 
+        function updateWeightDisplays() {
+            const normalized = normalizedWeights();
+            normalized.forEach((w, i) => {
+                const el = document.getElementById(`val-type-${i}`);
+                if (el) el.innerText = `${Math.round(w * 100)}%`;
+            });
+        }
+
+        const bindWeight = (id, index) => {
+            const el = document.getElementById(id);
+            el.addEventListener('input', (e) => {
+                CONFIG.speciesWeights[index] = parseFloat(e.target.value);
+                updateWeightDisplays();
+            });
+        };
+
         // Population
         document.getElementById('slider-count').addEventListener('input', (e) => {
             const val = parseInt(e.target.value);
@@ -634,11 +792,19 @@
             document.getElementById('val-count').innerText = val;
             const diff = val - agents.length;
             if (diff > 0) {
-                for(let i=0; i<diff; i++) agents.push(new Agent(agents.length+i, Math.random()*canvas.width, Math.random()*canvas.height));
+                for(let i=0; i<diff; i++) agents.push(new Agent(agents.length+i, Math.random()*canvas.width, Math.random()*canvas.height, pickFishProfile()));
             } else if (diff < 0) {
                 agents.splice(val);
             }
         });
+
+        // Fish mix weights
+        bindWeight('slider-type-0', 0);
+        bindWeight('slider-type-1', 1);
+        bindWeight('slider-type-2', 2);
+        bindWeight('slider-type-3', 3);
+        bindWeight('slider-type-4', 4);
+        updateWeightDisplays();
 
         // Boids
         bind('slider-sep', 'separationWeight', 'val-sep');
