@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ECO-SWARM: Emergent Behavior Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #0f172a; color: #e2e8f0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        canvas { display: block; }
+        
+        /* Custom UI Styling */
+        .panel {
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(51, 65, 85, 0.5);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            scrollbar-width: thin;
+            scrollbar-color: #475569 #1e293b;
+        }
+
+        /* Custom Scrollbar for Webkit */
+        .panel::-webkit-scrollbar {
+            width: 6px;
+        }
+        .panel::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        .panel::-webkit-scrollbar-thumb {
+            background-color: #475569;
+            border-radius: 3px;
+        }
+        
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 14px;
+            width: 14px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            margin-top: -5px;
+        }
+        
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #334155;
+            border-radius: 2px;
+        }
+
+        .key-badge {
+            font-size: 0.7rem;
+            background: #334155;
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: #94a3b8;
+            font-weight: bold;
+            margin-right: 6px;
+            min-width: 60px;
+            display: inline-block;
+            text-align: center;
+        }
+
+        .section-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #94a3b8;
+            margin-top: 1rem;
+            margin-bottom: 0.5rem;
+            border-bottom: 1px solid #334155;
+            padding-bottom: 2px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Canvas Layer -->
+    <canvas id="simCanvas"></canvas>
+
+    <!-- UI Overlay -->
+    <div class="absolute top-4 left-4 panel p-4 rounded-lg w-80 max-h-[95vh] overflow-y-auto">
+        <h1 class="text-xl font-bold text-sky-400 mb-1">ECO-SWARM</h1>
+        <p class="text-xs text-slate-400 mb-4">Interactive Emergent Behavior</p>
+
+        <!-- Stats -->
+        <div class="grid grid-cols-2 gap-2 mb-2 text-xs">
+            <div class="bg-slate-800 p-2 rounded text-center">
+                <span class="block text-slate-400">Agents</span>
+                <span id="stat-count" class="text-lg font-mono text-white">250</span>
+            </div>
+            <div class="bg-slate-800 p-2 rounded text-center">
+                <span class="block text-slate-400">FPS</span>
+                <span id="stat-fps" class="text-lg font-mono text-green-400">60</span>
+            </div>
+        </div>
+
+        <!-- Instructions (Updated) -->
+        <div class="text-xs text-slate-300 space-y-2 mb-4 bg-slate-800/50 p-2 rounded border border-slate-700">
+            <div class="flex items-center"><span class="key-badge text-white">L-Click</span> Disturbance (Instant)</div>
+            <div class="flex items-center"><span class="key-badge text-red-200">R-Hold</span> Panic Source (Continuous)</div>
+            <div class="flex items-center"><span class="key-badge text-emerald-200">Shift+Click</span> Attraction (Temporary)</div>
+        </div>
+
+        <!-- Controls -->
+        <div class="space-y-3 pb-4">
+            
+            <div class="section-title">Population</div>
+            <div>
+                <label class="flex justify-between text-xs font-semibold mb-1">
+                    Agent Count <span id="val-count">250</span>
+                </label>
+                <input type="range" id="slider-count" min="10" max="1500" step="10" value="250">
+            </div>
+
+            <div class="section-title">Core Rules (Boids)</div>
+            <div>
+                <label class="flex justify-between text-xs font-semibold mb-1 text-pink-400">
+                    Separation <span id="val-sep">1.5</span>
+                </label>
+                <input type="range" id="slider-sep" min="0" max="5" step="0.1" value="1.5">
+            </div>
+            <div>
+                <label class="flex justify-between text-xs font-semibold mb-1 text-cyan-400">
+                    Alignment <span id="val-ali">1.0</span>
+                </label>
+                <input type="range" id="slider-ali" min="0" max="5" step="0.1" value="1.0">
+            </div>
+            <div>
+                <label class="flex justify-between text-xs font-semibold mb-1 text-emerald-400">
+                    Cohesion <span id="val-coh">1.0</span>
+                </label>
+                <input type="range" id="slider-coh" min="0" max="5" step="0.1" value="1.0">
+            </div>
+            <div>
+                <label class="flex justify-between text-xs font-semibold mb-1 text-purple-400">
+                    Group Affinity <span id="val-affinity">1.0</span>
+                </label>
+                <input type="range" id="slider-affinity" min="0.1" max="3" step="0.1" value="1.0">
+            </div>
+
+            <div class="section-title">Physics & Perception</div>
+            <div>
+                <label class="flex justify-between text-xs font-semibold mb-1">
+                    Max Speed <span id="val-speed">4.0</span>
+                </label>
+                <input type="range" id="slider-speed" min="1" max="10" step="0.5" value="4.0">
+            </div>
+            <div>
+                <label class="flex justify-between text-xs font-semibold mb-1">
+                    Inertia (Smoothness) <span id="val-inertia">0.85</span>
+                </label>
+                <input type="range" id="slider-inertia" min="0" max="0.99" step="0.01" value="0.85">
+            </div>
+            <div>
+                <label class="flex justify-between text-xs font-semibold mb-1">
+                    Perception Radius <span id="val-rad">80</span>
+                </label>
+                <input type="range" id="slider-rad" min="10" max="200" step="5" value="80">
+            </div>
+            <div>
+                <label class="flex justify-between text-xs font-semibold mb-1">
+                    Field of View (deg) <span id="val-fov">270</span>
+                </label>
+                <input type="range" id="slider-fov" min="45" max="360" step="15" value="270">
+            </div>
+
+            <div class="section-title">Emergence Factors</div>
+            <div>
+                <label class="flex justify-between text-xs font-semibold mb-1 text-orange-400">
+                    Chaos / Randomness <span id="val-chaos">0.2</span>
+                </label>
+                <input type="range" id="slider-chaos" min="0" max="2" step="0.1" value="0.2">
+            </div>
+            <div>
+                <label class="flex justify-between text-xs font-semibold mb-1 text-yellow-400">
+                    Leader Influence <span id="val-leader">0.5</span>
+                </label>
+                <input type="range" id="slider-leader" min="0" max="5" step="0.1" value="0.5">
+            </div>
+            <div>
+                <label class="flex justify-between text-xs font-semibold mb-1 text-red-400">
+                    Disturbance Str. <span id="val-disturb">5.0</span>
+                </label>
+                <input type="range" id="slider-disturb" min="1" max="20" step="1" value="5.0">
+            </div>
+
+            <!-- Buttons -->
+            <div class="border-t border-slate-700 pt-4 flex gap-2">
+                <button id="btn-reset" class="flex-1 bg-red-500 hover:bg-red-600 text-white py-1 px-2 rounded text-sm transition">Reset</button>
+                <button id="btn-debug" class="flex-1 bg-slate-600 hover:bg-slate-500 text-white py-1 px-2 rounded text-sm transition">Debug</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ECO-SWARM Implementation
+         * Updated: Clearly distinguished Disturbance (Instant), Panic (Continuous), and Attraction (Temporary)
+         */
+
+        // --- Vector Math Helper Class ---
+        class Vector {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+            }
+            add(v) { this.x += v.x; this.y += v.y; return this; }
+            sub(v) { this.x -= v.x; this.y -= v.y; return this; }
+            mult(n) { this.x *= n; this.y *= n; return this; }
+            div(n) { if(n!==0){this.x /= n; this.y /= n;} return this; }
+            mag() { return Math.sqrt(this.x*this.x + this.y*this.y); }
+            setMag(n) { return this.normalize().mult(n); }
+            normalize() {
+                let m = this.mag();
+                if (m !== 0) this.div(m);
+                return this;
+            }
+            limit(max) {
+                if (this.mag() > max) this.setMag(max);
+                return this;
+            }
+            heading() { return Math.atan2(this.y, this.x); }
+            static dist(v1, v2) { return Math.sqrt((v1.x-v2.x)**2 + (v1.y-v2.y)**2); }
+            static sub(v1, v2) { return new Vector(v1.x - v2.x, v1.y - v2.y); }
+            static random2D() { 
+                let angle = Math.random() * Math.PI * 2;
+                return new Vector(Math.cos(angle), Math.sin(angle));
+            }
+            copy() { return new Vector(this.x, this.y); }
+        }
+
+        // --- Constants & Config ---
+        const CONFIG = {
+            agentCount: 250,
+            // Boids Weights
+            separationWeight: 1.5,
+            alignmentWeight: 1.0,
+            cohesionWeight: 1.0,
+            // Parameters
+            maxSpeed: 4.0,
+            perceptionRadius: 80,
+            chaos: 0.2,
+            leaderInfluence: 0.5,
+            disturbanceStrength: 5.0, // Used for interaction magnitude
+            inertia: 0.85,
+            groupAffinity: 1.0,
+            fieldOfView: 270, 
+            
+            // Internal
+            maxForce: 0.1,
+            separationRadius: 25,
+            debug: false
+        };
+
+        // --- Agent Class ---
+        class Agent {
+            constructor(id, x, y) {
+                this.id = id;
+                this.pos = new Vector(x, y);
+                this.vel = Vector.random2D().mult(Math.random() * 2 + 1);
+                this.acc = new Vector(0, 0);
+                this.r = 3; 
+                
+                // Properties
+                this.isLeader = Math.random() < 0.05; 
+                this.hue = this.isLeader ? 45 : Math.random() * 60 + 180; 
+                this.state = 'normal'; 
+            }
+
+            edges(width, height) {
+                if (this.pos.x > width) this.pos.x = 0;
+                else if (this.pos.x < 0) this.pos.x = width;
+                if (this.pos.y > height) this.pos.y = 0;
+                else if (this.pos.y < 0) this.pos.y = height;
+            }
+
+            isInFOV(targetPos) {
+                if (CONFIG.fieldOfView >= 360) return true;
+                let toTarget = Vector.sub(targetPos, this.pos);
+                let heading = this.vel.heading();
+                let angleToTarget = toTarget.heading();
+                let diff = angleToTarget - heading;
+                while (diff <= -Math.PI) diff += Math.PI * 2;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                let halfFOV = (CONFIG.fieldOfView * Math.PI / 180) / 2;
+                return Math.abs(diff) < halfFOV;
+            }
+
+            flock(agents, mouseState, disturbances, attractors) {
+                let sep = new Vector(0, 0);
+                let ali = new Vector(0, 0);
+                let coh = new Vector(0, 0);
+                let leaderForce = new Vector(0, 0);
+                
+                let total = 0;
+                let leaderCount = 0;
+
+                let perceptionSq = CONFIG.perceptionRadius * CONFIG.perceptionRadius;
+                let separationSq = CONFIG.separationRadius * CONFIG.separationRadius;
+
+                for (let other of agents) {
+                    if (other === this) continue;
+                    let dSq = (this.pos.x - other.pos.x)**2 + (this.pos.y - other.pos.y)**2;
+
+                    if (dSq < perceptionSq) {
+                        if (!this.isInFOV(other.pos)) continue;
+
+                        // Separation
+                        if (dSq < separationSq) {
+                            let diff = Vector.sub(this.pos, other.pos);
+                            diff.normalize();
+                            diff.div(Math.sqrt(dSq)); 
+                            sep.add(diff);
+                        }
+
+                        // Ali & Coh
+                        ali.add(other.vel);
+                        coh.add(other.pos);
+                        total++;
+
+                        // Leader
+                        if (other.isLeader && !this.isLeader) {
+                            let diff = Vector.sub(other.pos, this.pos);
+                            if (dSq > 0) diff.div(Math.sqrt(dSq));
+                            leaderForce.add(diff);
+                            leaderCount++;
+                        }
+                    }
+                }
+
+                if (total > 0) {
+                    sep.div(total);
+                    if (sep.mag() > 0) {
+                        sep.setMag(CONFIG.maxSpeed);
+                        sep.sub(this.vel);
+                        sep.limit(CONFIG.maxForce * 2); 
+                    }
+
+                    ali.div(total);
+                    ali.setMag(CONFIG.maxSpeed);
+                    ali.sub(this.vel);
+                    ali.limit(CONFIG.maxForce);
+
+                    coh.div(total);
+                    coh.sub(this.pos);
+                    coh.setMag(CONFIG.maxSpeed);
+                    coh.sub(this.vel);
+                    coh.limit(CONFIG.maxForce);
+                }
+
+                sep.mult(CONFIG.separationWeight);
+                ali.mult(CONFIG.alignmentWeight);
+                coh.mult(CONFIG.cohesionWeight * CONFIG.groupAffinity);
+
+                if (leaderCount > 0) {
+                    leaderForce.div(leaderCount);
+                    leaderForce.setMag(CONFIG.maxSpeed);
+                    leaderForce.sub(this.vel);
+                    leaderForce.limit(CONFIG.maxForce);
+                    leaderForce.mult(CONFIG.leaderInfluence * 2.0); 
+                    this.acc.add(leaderForce);
+                }
+
+                if (CONFIG.chaos > 0) {
+                    let noise = Vector.random2D();
+                    noise.mult(CONFIG.chaos * 0.5);
+                    this.acc.add(noise);
+                }
+
+                // --- NEW INTERACTION LOGIC ---
+                
+                // 1. Disturbance (Instant Shockwave)
+                for (let dist of disturbances) {
+                    // Only affects agent for the first few frames of the disturbance life
+                    if (dist.age < 5) {
+                        let d = Vector.dist(this.pos, dist.pos);
+                        if (d < 200) { // Shockwave radius
+                            let diff = Vector.sub(this.pos, dist.pos);
+                            diff.normalize();
+                            // Very strong impulse force
+                            let strength = CONFIG.disturbanceStrength * 5.0; 
+                            diff.mult(strength);
+                            this.acc.add(diff);
+                        }
+                    }
+                }
+
+                // 2. Panic (Continuous Repulsion)
+                if (mouseState.right && mouseState.pos) {
+                    let d = Vector.dist(this.pos, mouseState.pos);
+                    if (d < 150) {
+                        let diff = Vector.sub(this.pos, mouseState.pos);
+                        diff.normalize();
+                        // Continuous panic force
+                        diff.mult(CONFIG.disturbanceStrength * 0.2); 
+                        this.acc.add(diff);
+                        this.state = 'panic';
+                    } else {
+                        if(this.state === 'panic') this.state = 'normal';
+                    }
+                } else {
+                    if(this.state === 'panic') this.state = 'normal';
+                }
+
+                // 3. Attraction (Temporary Pull)
+                for (let attr of attractors) {
+                    let d = Vector.dist(this.pos, attr.pos);
+                    if (d < 300) { // Attraction range
+                        let diff = Vector.sub(attr.pos, this.pos);
+                        diff.normalize();
+                        // Strength based on attractor life
+                        let strength = CONFIG.disturbanceStrength * 0.3 * attr.life; 
+                        diff.mult(strength);
+                        this.acc.add(diff);
+                    }
+                }
+
+                this.acc.add(sep);
+                this.acc.add(ali);
+                this.acc.add(coh);
+            }
+
+            update() {
+                let desiredVel = this.vel.copy().add(this.acc);
+                desiredVel.limit(CONFIG.maxSpeed); 
+
+                let inertia = CONFIG.inertia;
+                // If in panic, reduce inertia (more erratic)
+                if (this.state === 'panic') inertia *= 0.5;
+
+                this.vel.x = this.vel.x * inertia + desiredVel.x * (1 - inertia);
+                this.vel.y = this.vel.y * inertia + desiredVel.y * (1 - inertia);
+                
+                this.vel.limit(CONFIG.maxSpeed * (this.state === 'panic' ? 1.5 : 1.0)); 
+
+                this.pos.add(this.vel);
+                this.acc.mult(0);
+                this.edges(canvas.width, canvas.height);
+            }
+
+            draw(ctx) {
+                let angle = this.vel.heading();
+                
+                ctx.save();
+                ctx.translate(this.pos.x, this.pos.y);
+                ctx.rotate(angle);
+
+                if (this.state === 'panic') {
+                    ctx.fillStyle = '#ef4444'; // Red
+                } else if (this.isLeader) {
+                    ctx.fillStyle = '#facc15'; // Gold
+                } else {
+                    ctx.fillStyle = `hsla(${this.hue}, 80%, 60%, 1)`;
+                }
+
+                ctx.beginPath();
+                let size = this.isLeader ? this.r * 1.5 : this.r; 
+                ctx.moveTo(size * 2, 0);
+                ctx.lineTo(-size, -size);
+                ctx.lineTo(-size, size);
+                ctx.closePath();
+                ctx.fill();
+                
+                if (this.isLeader) {
+                    ctx.strokeStyle = 'rgba(250, 204, 21, 0.3)';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+
+                ctx.restore();
+            }
+        }
+
+        // --- Main System ---
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        let agents = [];
+        
+        // Interaction States
+        let mouseState = { pos: null, right: false };
+        let disturbances = []; // Array of { pos: Vector, age: int }
+        let attractors = []; // Array of { pos: Vector, life: float (1.0 to 0) }
+
+        let animationId;
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        function init() {
+            agents = [];
+            disturbances = [];
+            attractors = [];
+            for (let i = 0; i < CONFIG.agentCount; i++) {
+                agents.push(new Agent(i, Math.random() * canvas.width, Math.random() * canvas.height));
+            }
+            updateStats();
+        }
+        
+        function updateStats() {
+            document.getElementById('stat-count').innerText = agents.length;
+        }
+
+        let lastTime = 0;
+        function animate(time) {
+            const deltaTime = time - lastTime;
+            lastTime = time;
+            
+            if (Math.floor(time) % 10 === 0) {
+                document.getElementById('stat-fps').innerText = Math.round(1000/deltaTime) || 60;
+            }
+
+            // Background with trails
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.3)'; 
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // --- Process & Render Interactions ---
+
+            // 1. Update & Draw Disturbances (Shockwaves)
+            for (let i = disturbances.length - 1; i >= 0; i--) {
+                let dist = disturbances[i];
+                dist.age++;
+                
+                // Visual: Expanding ring
+                let alpha = 1.0 - (dist.age / 30);
+                if (alpha <= 0) {
+                    disturbances.splice(i, 1);
+                    continue;
+                }
+                
+                ctx.beginPath();
+                ctx.arc(dist.pos.x, dist.pos.y, dist.age * 8, 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            // 2. Update & Draw Attractors (Gravity Wells)
+            for (let i = attractors.length - 1; i >= 0; i--) {
+                let attr = attractors[i];
+                attr.life -= 0.005; // Fade out speed
+                
+                if (attr.life <= 0) {
+                    attractors.splice(i, 1);
+                    continue;
+                }
+
+                // Visual: Pulsing Green Circle
+                ctx.beginPath();
+                ctx.arc(attr.pos.x, attr.pos.y, 20 + Math.sin(time * 0.01) * 5, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(16, 185, 129, ${attr.life * 0.4})`;
+                ctx.fill();
+                
+                // Outer range indicator
+                ctx.beginPath();
+                ctx.arc(attr.pos.x, attr.pos.y, 300 * attr.life, 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(16, 185, 129, ${attr.life * 0.1})`;
+                ctx.stroke();
+            }
+
+            // 3. Draw Panic Source (If Right holding)
+            if (mouseState.right && mouseState.pos) {
+                ctx.beginPath();
+                ctx.arc(mouseState.pos.x, mouseState.pos.y, 150, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(239, 68, 68, 0.15)'; // Red tint
+                ctx.strokeStyle = 'rgba(239, 68, 68, 0.3)';
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            // Process Agents
+            for (let agent of agents) {
+                agent.flock(agents, mouseState, disturbances, attractors);
+                agent.update();
+                agent.draw(ctx);
+            }
+
+            animationId = requestAnimationFrame(animate);
+        }
+
+        // --- Input Handlers (Updated Logic) ---
+        
+        canvas.addEventListener('mousemove', e => {
+            mouseState.pos = new Vector(e.clientX, e.clientY);
+        });
+
+        canvas.addEventListener('mousedown', e => {
+            const pos = new Vector(e.clientX, e.clientY);
+            mouseState.pos = pos;
+
+            if (e.shiftKey) {
+                // Shift + Click = Attraction
+                attractors.push({ pos: pos, life: 1.0 });
+            } else if (e.button === 0) {
+                // Left Click = Disturbance (Instant Shockwave)
+                disturbances.push({ pos: pos, age: 0 });
+            } else if (e.button === 2) {
+                // Right Hold = Panic
+                mouseState.right = true;
+            }
+        });
+
+        canvas.addEventListener('mouseup', e => {
+            if (e.button === 2) mouseState.right = false;
+        });
+        
+        canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+        // --- UI Binding Helper ---
+        const bind = (id, key, displayId) => {
+            const el = document.getElementById(id);
+            el.addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                CONFIG[key] = val;
+                if(displayId) document.getElementById(displayId).innerText = val;
+            });
+        };
+
+        // Population
+        document.getElementById('slider-count').addEventListener('input', (e) => {
+            const val = parseInt(e.target.value);
+            CONFIG.agentCount = val;
+            document.getElementById('val-count').innerText = val;
+            const diff = val - agents.length;
+            if (diff > 0) {
+                for(let i=0; i<diff; i++) agents.push(new Agent(agents.length+i, Math.random()*canvas.width, Math.random()*canvas.height));
+            } else if (diff < 0) {
+                agents.splice(val);
+            }
+        });
+
+        // Boids
+        bind('slider-sep', 'separationWeight', 'val-sep');
+        bind('slider-ali', 'alignmentWeight', 'val-ali');
+        bind('slider-coh', 'cohesionWeight', 'val-coh');
+        bind('slider-affinity', 'groupAffinity', 'val-affinity'); 
+
+        // Physics
+        bind('slider-speed', 'maxSpeed', 'val-speed');
+        bind('slider-inertia', 'inertia', 'val-inertia');
+        bind('slider-rad', 'perceptionRadius', 'val-rad');
+        bind('slider-fov', 'fieldOfView', 'val-fov'); 
+
+        // Emergence
+        bind('slider-chaos', 'chaos', 'val-chaos'); 
+        bind('slider-leader', 'leaderInfluence', 'val-leader'); 
+        bind('slider-disturb', 'disturbanceStrength', 'val-disturb'); 
+
+        document.getElementById('btn-reset').addEventListener('click', init);
+        document.getElementById('btn-debug').addEventListener('click', () => CONFIG.debug = !CONFIG.debug);
+
+        // Start
+        init();
+        animate(0);
+
+    </script>
+</body>
+</html>
