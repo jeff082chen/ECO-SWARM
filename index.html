@@ -2,8 +2,9 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ECO-SWARM · Emergent Behavior Simulator</title>
+<meta name="claude:search" content="An interactive boids-style fish schooling simulator on a dark underwater canvas. Hundreds of colourful fish of five species flock by separation, alignment and cohesion rules; the user tunes sliders, picks presets, and drops shockwaves, lures, food, rocks and sharks. Live charts track polarization and school size. Also known as a flocking or swarm simulation.">
 <style>
 :root {
   --bg0: #04121f; --bg1: #072238; --bg2: #0b3350;
@@ -1177,7 +1178,11 @@ $('btn-reset').addEventListener('click', () => { init(); toast('Reset 重生'); 
 $('btn-defaults').addEventListener('click', () => applyPreset(PRESETS[0]));
 $('btn-share').addEventListener('click', async () => {
   saveState(true);
-  try { await navigator.clipboard.writeText(location.href); toast('已複製含設定的連結'); }
+  const embedded = window.self !== window.top;
+  try {
+    if (embedded) { await navigator.clipboard.writeText(location.hash || '#'); toast('預覽環境無法產生連結，已複製設定參數（#…）'); }
+    else { await navigator.clipboard.writeText(location.href); toast('已複製含設定的連結'); }
+  }
   catch { toast('無法存取剪貼簿；設定已寫入網址列'); }
 });
 
