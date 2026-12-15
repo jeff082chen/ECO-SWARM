@@ -1,835 +1,1289 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-Hant">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ECO-SWARM: Emergent Behavior Simulator</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        body { margin: 0; overflow: hidden; background-color: #0f172a; color: #e2e8f0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-        canvas { display: block; }
-        
-        /* Custom UI Styling */
-        .panel {
-            background: rgba(15, 23, 42, 0.9);
-            backdrop-filter: blur(8px);
-            border: 1px solid rgba(51, 65, 85, 0.5);
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-            scrollbar-width: thin;
-            scrollbar-color: #475569 #1e293b;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ECO-SWARM · Emergent Behavior Simulator</title>
+<style>
+:root {
+  --bg0: #04121f; --bg1: #072238; --bg2: #0b3350;
+  --glass: rgba(7, 22, 38, 0.74);
+  --glass-border: rgba(148, 197, 255, 0.13);
+  --text: #e2ecf5; --muted: #8aa2b8; --faint: #5b7287;
+  --accent: #5eead4; --accent2: #7dd3fc; --warn: #fbbf24; --danger: #fb7185;
+  --radius: 16px;
+  --sans: ui-sans-serif, -apple-system, "SF Pro Text", "PingFang TC", "Noto Sans TC", "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body {
+  font-family: var(--sans); color: var(--text); font-size: 13px;
+  background: radial-gradient(120% 90% at 50% -10%, var(--bg2) 0%, var(--bg1) 38%, var(--bg0) 100%);
+  -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none;
+}
+#c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; cursor: crosshair; }
+.vignette { position: fixed; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(0, 6, 14, 0.55) 100%); }
 
-        /* Custom Scrollbar for Webkit */
-        .panel::-webkit-scrollbar {
-            width: 6px;
-        }
-        .panel::-webkit-scrollbar-track {
-            background: #1e293b;
-        }
-        .panel::-webkit-scrollbar-thumb {
-            background-color: #475569;
-            border-radius: 3px;
-        }
-        
-        input[type=range] {
-            -webkit-appearance: none;
-            width: 100%;
-            background: transparent;
-        }
-        
-        input[type=range]::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            height: 14px;
-            width: 14px;
-            border-radius: 50%;
-            background: #38bdf8;
-            cursor: pointer;
-            margin-top: -5px;
-        }
-        
-        input[type=range]::-webkit-slider-runnable-track {
-            width: 100%;
-            height: 4px;
-            cursor: pointer;
-            background: #334155;
-            border-radius: 2px;
-        }
+.glass {
+  background: var(--glass); border: 1px solid var(--glass-border); border-radius: var(--radius);
+  backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: 0 10px 40px -12px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
 
-        .key-badge {
-            font-size: 0.7rem;
-            background: #334155;
-            padding: 2px 6px;
-            border-radius: 4px;
-            color: #94a3b8;
-            font-weight: bold;
-            margin-right: 6px;
-            min-width: 60px;
-            display: inline-block;
-            text-align: center;
-        }
+/* ---------- Panel ---------- */
+#panel {
+  position: fixed; top: 14px; left: 14px; width: 318px; max-height: calc(100vh - 110px);
+  display: flex; flex-direction: column; transition: transform .35s cubic-bezier(.2,.8,.2,1), opacity .25s;
+  z-index: 10;
+}
+#panel.collapsed { transform: translateX(calc(-100% - 24px)); opacity: 0; pointer-events: none; }
+.panel-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; }
+.logo { width: 34px; height: 34px; flex: none; }
+.title { font-weight: 700; letter-spacing: .14em; font-size: 15px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.subtitle { color: var(--muted); font-size: 11px; margin-top: 1px; }
+.icon-btn { margin-left: auto; background: transparent; border: 0; color: var(--muted); cursor: pointer; padding: 6px; border-radius: 8px; }
+.icon-btn:hover { color: var(--text); background: rgba(255,255,255,.06); }
+.panel-body { overflow-y: auto; padding: 0 12px 12px; scrollbar-width: thin; scrollbar-color: #2a4258 transparent; }
+.panel-body::-webkit-scrollbar { width: 6px; }
+.panel-body::-webkit-scrollbar-thumb { background: #2a4258; border-radius: 3px; }
 
-        .section-title {
-            font-size: 0.75rem;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: #94a3b8;
-            margin-top: 1rem;
-            margin-bottom: 0.5rem;
-            border-bottom: 1px solid #334155;
-            padding-bottom: 2px;
-        }
-    </style>
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
+.stat { background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.04); border-radius: 10px; padding: 6px 4px; text-align: center; }
+.stat b { display: block; font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.stat span { font-size: 9.5px; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.spark-wrap { background: rgba(255,255,255,.03); border-radius: 10px; padding: 6px 8px 4px; margin-bottom: 6px; }
+#spark { width: 100%; height: 46px; display: block; }
+.legend { display: flex; gap: 12px; font-size: 10px; color: var(--muted); margin-top: 2px; }
+.legend i { display: inline-block; width: 10px; height: 2px; border-radius: 1px; vertical-align: middle; margin-right: 4px; }
+
+details { border-top: 1px solid rgba(255,255,255,.06); }
+summary { list-style: none; cursor: pointer; padding: 10px 4px 8px; display: flex; align-items: center; gap: 8px;
+  font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: ""; margin-left: auto; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .2s; }
+details[open] > summary::after { transform: rotate(45deg); }
+summary small { text-transform: none; letter-spacing: 0; color: var(--faint); font-weight: 500; font-size: 11px; }
+.group { padding: 0 4px 10px; display: grid; gap: 9px; }
+
+.row label { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; margin-bottom: 4px; }
+.row label .zh { color: var(--faint); font-size: 10.5px; margin-left: 6px; }
+.row label output { font-family: var(--mono); font-size: 11.5px; color: var(--text); font-variant-numeric: tabular-nums; }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; }
+
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 16px; background: transparent; margin: 0; cursor: pointer; --p: 50%; --c: var(--accent2); }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--c) var(--p), rgba(255,255,255,.1) var(--p)); }
+input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255,255,255,.1); }
+input[type=range]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--c); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: #f1f7fc; border: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 35%, transparent), 0 1px 4px rgba(0,0,0,.4); }
+input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #f1f7fc; border: 0; box-shadow: 0 0 0 3px rgba(125,211,252,.35); }
+input[type=range]:focus-visible { outline: none; }
+input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px color-mix(in srgb, var(--c) 55%, transparent); }
+
+.presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.chip { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.07); color: var(--text); border-radius: 9px; padding: 7px 4px; font-size: 11.5px; cursor: pointer; font-family: inherit; transition: background .15s, border-color .15s; }
+.chip small { display: block; color: var(--faint); font-size: 10px; margin-top: 1px; }
+.chip:hover { background: rgba(255,255,255,.09); }
+.chip.active { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: rgba(94,234,212,.1); }
+
+.toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.toggle { display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; padding: 6px 8px; border-radius: 9px; background: rgba(255,255,255,.035); }
+.toggle input { display: none; }
+.toggle .sw { width: 26px; height: 15px; border-radius: 8px; background: rgba(255,255,255,.15); position: relative; transition: background .2s; flex: none; }
+.toggle .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: #cbd9e6; transition: transform .2s; }
+.toggle input:checked + .sw { background: color-mix(in srgb, var(--accent) 70%, #0b3350); }
+.toggle input:checked + .sw::after { transform: translateX(11px); background: #fff; }
+
+.species-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; }
+.species-row .eaten { font-family: var(--mono); font-size: 10.5px; color: var(--faint); text-align: right; min-width: 52px; }
+.note { font-size: 10.5px; color: var(--faint); line-height: 1.5; margin: 2px 0 0; }
+.btns { display: flex; gap: 6px; padding: 4px 4px 2px; }
+.btn { flex: 1; font-family: inherit; font-size: 12px; padding: 8px; border-radius: 10px; cursor: pointer; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.05); color: var(--text); }
+.btn:hover { background: rgba(255,255,255,.1); }
+.btn.primary { background: linear-gradient(135deg, rgba(94,234,212,.22), rgba(125,211,252,.18)); border-color: rgba(94,234,212,.35); }
+
+/* ---------- Dock ---------- */
+#dock { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 6px; z-index: 11; max-width: calc(100vw - 20px); overflow-x: auto; scrollbar-width: none; }
+#dock::-webkit-scrollbar { display: none; }
+.tool { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 56px; padding: 7px 0 5px; border-radius: 11px; border: 0; background: transparent; color: var(--muted); cursor: pointer; font-family: inherit; font-size: 10px; flex: none; transition: background .15s, color .15s; }
+.tool svg { width: 20px; height: 20px; }
+.tool:hover { color: var(--text); background: rgba(255,255,255,.06); }
+.tool.active { color: #04121f; background: linear-gradient(135deg, var(--accent), var(--accent2)); }
+.tool kbd { position: absolute; top: 3px; right: 5px; font-family: var(--mono); font-size: 8.5px; opacity: .55; }
+.sep { width: 1px; align-self: stretch; margin: 4px 4px; background: rgba(255,255,255,.1); flex: none; }
+
+#toast { position: fixed; left: 50%; bottom: 96px; transform: translate(-50%, 8px); padding: 8px 14px; font-size: 12.5px; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; z-index: 12; white-space: nowrap; }
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+#hint { position: fixed; right: 16px; top: 14px; padding: 12px 14px; font-size: 12px; line-height: 1.7; color: var(--muted); z-index: 9; transition: opacity .6s; max-width: 260px; }
+#hint b { color: var(--text); font-weight: 600; }
+#hint kbd, .kb { font-family: var(--mono); font-size: 10.5px; padding: 1px 5px; border-radius: 5px; background: rgba(255,255,255,.08); color: var(--text); }
+#hint.hide { opacity: 0; pointer-events: none; }
+#pausedBadge { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); padding: 6px 14px; font-size: 11px; letter-spacing: .2em; color: var(--warn); z-index: 9; display: none; }
+body.paused #pausedBadge { display: block; }
+
+@media (max-width: 720px) {
+  #panel { top: auto; bottom: 84px; left: 8px; right: 8px; width: auto; max-height: 58vh; }
+  #panel.collapsed { transform: translateY(calc(100% + 100px)); }
+  #hint { display: none; }
+  #dock { bottom: 8px; width: calc(100vw - 16px); flex-wrap: wrap; justify-content: center; overflow: visible; gap: 2px; }
+  #dock .sep { display: none; }
+  .tool { width: calc((100% - 12px) / 6); padding: 6px 0 4px; }
+  .tool kbd { display: none; }
+  #panel { bottom: 128px; max-height: min(60vh, calc(100vh - 150px)); }
+  #toast { bottom: 132px; }
+}
+</style>
 </head>
 <body>
+<canvas id="c"></canvas>
+<div class="vignette"></div>
+<div id="pausedBadge" class="glass">PAUSED</div>
 
-    <!-- Canvas Layer -->
-    <canvas id="simCanvas"></canvas>
-
-    <!-- UI Overlay -->
-    <div class="absolute top-4 left-4 panel p-4 rounded-lg w-80 max-h-[95vh] overflow-y-auto">
-        <h1 class="text-xl font-bold text-sky-400 mb-1">ECO-SWARM</h1>
-        <p class="text-xs text-slate-400 mb-4">Interactive Emergent Behavior</p>
-
-        <!-- Stats -->
-        <div class="grid grid-cols-2 gap-2 mb-2 text-xs">
-            <div class="bg-slate-800 p-2 rounded text-center">
-                <span class="block text-slate-400">Agents</span>
-                <span id="stat-count" class="text-lg font-mono text-white">250</span>
-            </div>
-            <div class="bg-slate-800 p-2 rounded text-center">
-                <span class="block text-slate-400">FPS</span>
-                <span id="stat-fps" class="text-lg font-mono text-green-400">60</span>
-            </div>
-        </div>
-
-        <!-- Instructions (Updated) -->
-        <div class="text-xs text-slate-300 space-y-2 mb-4 bg-slate-800/50 p-2 rounded border border-slate-700">
-            <div class="flex items-center"><span class="key-badge text-white">L-Click</span> Disturbance (Instant)</div>
-            <div class="flex items-center"><span class="key-badge text-red-200">R-Hold</span> Panic Source (Continuous)</div>
-            <div class="flex items-center"><span class="key-badge text-emerald-200">Shift+Click</span> Attraction (Temporary)</div>
-        </div>
-
-        <!-- Controls -->
-        <div class="space-y-3 pb-4">
-            
-            <div class="section-title">Population</div>
-            <div>
-                <label class="flex justify-between text-xs font-semibold mb-1">
-                    Agent Count <span id="val-count">250</span>
-                </label>
-                <input type="range" id="slider-count" min="10" max="1500" step="10" value="250">
-            </div>
-
-            <div class="section-title">Core Rules (Boids)</div>
-            <div>
-                <label class="flex justify-between text-xs font-semibold mb-1 text-pink-400">
-                    Separation <span id="val-sep">1.5</span>
-                </label>
-                <input type="range" id="slider-sep" min="0" max="5" step="0.1" value="1.5">
-            </div>
-            <div>
-                <label class="flex justify-between text-xs font-semibold mb-1 text-cyan-400">
-                    Alignment <span id="val-ali">1.0</span>
-                </label>
-                <input type="range" id="slider-ali" min="0" max="5" step="0.1" value="1.0">
-            </div>
-            <div>
-                <label class="flex justify-between text-xs font-semibold mb-1 text-emerald-400">
-                    Cohesion <span id="val-coh">1.0</span>
-                </label>
-                <input type="range" id="slider-coh" min="0" max="5" step="0.1" value="1.0">
-            </div>
-            <div>
-                <label class="flex justify-between text-xs font-semibold mb-1 text-purple-400">
-                    Group Affinity <span id="val-affinity">1.0</span>
-                </label>
-                <input type="range" id="slider-affinity" min="0.1" max="3" step="0.1" value="1.0">
-            </div>
-
-            <div class="section-title">Physics & Perception</div>
-            <div>
-                <label class="flex justify-between text-xs font-semibold mb-1">
-                    Max Speed <span id="val-speed">4.0</span>
-                </label>
-                <input type="range" id="slider-speed" min="1" max="10" step="0.5" value="4.0">
-            </div>
-            <div>
-                <label class="flex justify-between text-xs font-semibold mb-1">
-                    Inertia (Smoothness) <span id="val-inertia">0.85</span>
-                </label>
-                <input type="range" id="slider-inertia" min="0" max="0.99" step="0.01" value="0.85">
-            </div>
-            <div>
-                <label class="flex justify-between text-xs font-semibold mb-1">
-                    Perception Radius <span id="val-rad">80</span>
-                </label>
-                <input type="range" id="slider-rad" min="10" max="200" step="5" value="80">
-            </div>
-            <div>
-                <label class="flex justify-between text-xs font-semibold mb-1">
-                    Field of View (deg) <span id="val-fov">270</span>
-                </label>
-                <input type="range" id="slider-fov" min="45" max="360" step="15" value="270">
-            </div>
-
-            <div class="section-title">Emergence Factors</div>
-            <div>
-                <label class="flex justify-between text-xs font-semibold mb-1 text-orange-400">
-                    Chaos / Randomness <span id="val-chaos">0.2</span>
-                </label>
-                <input type="range" id="slider-chaos" min="0" max="2" step="0.1" value="0.2">
-            </div>
-            <div>
-                <label class="flex justify-between text-xs font-semibold mb-1 text-yellow-400">
-                    Leader Influence <span id="val-leader">0.5</span>
-                </label>
-                <input type="range" id="slider-leader" min="0" max="5" step="0.1" value="0.5">
-            </div>
-            <div>
-                <label class="flex justify-between text-xs font-semibold mb-1 text-red-400">
-                    Disturbance Str. <span id="val-disturb">5.0</span>
-                </label>
-                <input type="range" id="slider-disturb" min="1" max="20" step="1" value="5.0">
-            </div>
-
-            <div class="section-title">Fish Mix</div>
-            <div class="space-y-2">
-                <div>
-                    <label class="flex justify-between text-xs font-semibold mb-1">
-                        Navigator（blue） <span id="val-type-0">20%</span>
-                    </label>
-                    <input type="range" id="slider-type-0" min="0" max="100" step="1" value="20">
-                </div>
-                <div>
-                    <label class="flex justify-between text-xs font-semibold mb-1">
-                        Scout（yellow） <span id="val-type-1">20%</span>
-                    </label>
-                    <input type="range" id="slider-type-1" min="0" max="100" step="1" value="20">
-                </div>
-                <div>
-                    <label class="flex justify-between text-xs font-semibold mb-1">
-                        Anchor（green） <span id="val-type-2">20%</span>
-                    </label>
-                    <input type="range" id="slider-type-2" min="0" max="100" step="1" value="20">
-                </div>
-                <div>
-                    <label class="flex justify-between text-xs font-semibold mb-1">
-                        Trickster（purple） <span id="val-type-3">20%</span>
-                    </label>
-                    <input type="range" id="slider-type-3" min="0" max="100" step="1" value="20">
-                </div>
-                <div>
-                    <label class="flex justify-between text-xs font-semibold mb-1">
-                        Protector（red） <span id="val-type-4">20%</span>
-                    </label>
-                    <input type="range" id="slider-type-4" min="0" max="100" step="1" value="20">
-                </div>
-                <p class="text-[0.68rem] text-slate-400">比例會自動正規化，用 % 顯示目前分佈。</p>
-            </div>
-
-            <!-- Buttons -->
-            <div class="border-t border-slate-700 pt-4 flex gap-2">
-                <button id="btn-reset" class="flex-1 bg-red-500 hover:bg-red-600 text-white py-1 px-2 rounded text-sm transition">Reset</button>
-                <button id="btn-debug" class="flex-1 bg-slate-600 hover:bg-slate-500 text-white py-1 px-2 rounded text-sm transition">Debug</button>
-            </div>
-        </div>
+<aside id="panel" class="glass">
+  <div class="panel-head">
+    <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+      <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5eead4"/><stop offset="1" stop-color="#7dd3fc"/></linearGradient></defs>
+      <circle cx="20" cy="20" r="19" fill="rgba(94,234,212,.08)" stroke="url(#lg)" stroke-opacity=".5"/>
+      <path d="M29 20c-3-4-7-5.5-11-5-2 .3-4 1.6-5.5 3.2L9 15.5v9l3.5-2.7c1.5 1.6 3.5 2.9 5.5 3.2 4 .5 8-1 11-5z" fill="url(#lg)"/>
+      <circle cx="24.5" cy="19" r="1.1" fill="#04121f"/>
+    </svg>
+    <div><div class="title">ECO-SWARM</div><div class="subtitle">群體湧現行為模擬器</div></div>
+    <button class="icon-btn" id="btn-collapse" title="Hide panel (H)" aria-label="Hide panel">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 3 5 8l5 5"/></svg>
+    </button>
+  </div>
+  <div class="panel-body">
+    <div class="stats">
+      <div class="stat"><b id="st-fish">0</b><span>Fish</span></div>
+      <div class="stat"><b id="st-schools">0</b><span>Schools</span></div>
+      <div class="stat"><b id="st-eaten">0</b><span>Eaten</span></div>
+      <div class="stat"><b id="st-fps">60</b><span>FPS</span></div>
+    </div>
+    <div class="spark-wrap">
+      <canvas id="spark"></canvas>
+      <div class="legend">
+        <span><i style="background:#7dd3fc"></i>Polarization 極化度 <b id="st-pol" style="font-family:var(--mono);color:var(--text)">0</b></span>
+        <span><i style="background:#fbbf24"></i>Largest 最大群 <b id="st-big" style="font-family:var(--mono);color:var(--text)">0%</b></span>
+      </div>
     </div>
 
-    <script>
-        /**
-         * ECO-SWARM Implementation
-         * Updated: Clearly distinguished Disturbance (Instant), Panic (Continuous), and Attraction (Temporary)
-         */
+    <details open id="sec-presets"><summary>Presets <small>行為預設</small></summary>
+      <div class="group"><div class="presets" id="presets"></div></div>
+    </details>
+    <details open><summary>Core Rules <small>Boids 規則</small></summary><div class="group" id="g-rules"></div></details>
+    <details><summary>Physics &amp; Perception <small>物理與感知</small></summary><div class="group" id="g-physics"></div></details>
+    <details><summary>Emergence <small>湧現因子</small></summary><div class="group" id="g-emerge"></div></details>
+    <details><summary>Ecosystem <small>生態</small></summary><div class="group" id="g-eco"></div></details>
+    <details><summary>Fish Mix <small>魚種比例 · 被吃數</small></summary>
+      <div class="group" id="g-species"></div>
+      <p class="note" style="padding:0 4px 10px">比例自動正規化；只影響之後生成的魚，按 Reset 立即套用。右側為各魚種被掠食者吃掉的數量／生成數。</p>
+    </details>
+    <details><summary>Display <small>顯示</small></summary>
+      <div class="group"><div class="toggles" id="g-display"></div></div>
+    </details>
+    <div class="btns">
+      <button class="btn primary" id="btn-reset" title="R">Reset 重生</button>
+      <button class="btn" id="btn-defaults">Defaults</button>
+      <button class="btn" id="btn-share" title="Copy link with current settings">Share 分享</button>
+    </div>
+  </div>
+</aside>
 
-        // --- Vector Math Helper Class ---
-        class Vector {
-            constructor(x, y) {
-                this.x = x;
-                this.y = y;
-            }
-            add(v) { this.x += v.x; this.y += v.y; return this; }
-            sub(v) { this.x -= v.x; this.y -= v.y; return this; }
-            mult(n) { this.x *= n; this.y *= n; return this; }
-            div(n) { if(n!==0){this.x /= n; this.y /= n;} return this; }
-            mag() { return Math.sqrt(this.x*this.x + this.y*this.y); }
-            setMag(n) { return this.normalize().mult(n); }
-            normalize() {
-                let m = this.mag();
-                if (m !== 0) this.div(m);
-                return this;
-            }
-            limit(max) {
-                if (this.mag() > max) this.setMag(max);
-                return this;
-            }
-            heading() { return Math.atan2(this.y, this.x); }
-            static dist(v1, v2) { return Math.sqrt((v1.x-v2.x)**2 + (v1.y-v2.y)**2); }
-            static sub(v1, v2) { return new Vector(v1.x - v2.x, v1.y - v2.y); }
-            static random2D() { 
-                let angle = Math.random() * Math.PI * 2;
-                return new Vector(Math.cos(angle), Math.sin(angle));
-            }
-            copy() { return new Vector(this.x, this.y); }
+<nav id="dock" class="glass" aria-label="Tools"></nav>
+<div id="toast" class="glass"></div>
+<div id="hint" class="glass">
+  <b>操作</b>　選下方工具後點擊水面，或：<br>
+  <kbd>左鍵</kbd> 衝擊波　<kbd>右鍵按住</kbd> 恐慌源<br>
+  <kbd>Shift</kbd>+點擊 誘餌　<kbd>Space</kbd> 暫停<br>
+  <kbd>1</kbd>–<kbd>6</kbd> 切換工具　<kbd>H</kbd> 隱藏面板
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+ * ECO-SWARM v2
+ * - Structure-of-arrays storage + uniform spatial hash (toroidal) → ~O(n·k)
+ * - Fixed 60 Hz timestep, independent of display refresh rate
+ * - Predators, obstacles, food, panic contagion, emergence metrics
+ * ===================================================================== */
+
+const TAU = Math.PI * 2;
+const MAX_FISH = 3000;
+const STEP_MS = 1000 / 60;
+
+// ---------------------------------------------------------------- config
+const DEFAULTS = {
+  agentCount: 250,
+  separationWeight: 1.5, alignmentWeight: 1.0, cohesionWeight: 1.0, groupAffinity: 1.0,
+  maxSpeed: 4.0, inertia: 0.85, perceptionRadius: 80, fieldOfView: 270,
+  chaos: 0.2, leaderInfluence: 0.5, disturbanceStrength: 5, contagion: 0.4,
+  predatorCount: 0, fleeStrength: 1.0, predatorSpeed: 1.1, respawn: 1,
+  trails: 1, rays: 1, plankton: 1, debug: 0,
+  speciesWeights: [20, 20, 20, 20, 20],
+};
+const CONFIG = structuredClone(DEFAULTS);
+const INTERNAL = { maxForce: 0.1, separationRadius: 25, schoolLink: 50 };
+
+const SPECIES = [
+  { name: 'Navigator', zh: '領航者', hue: [205, 220], speed: 1.1, separation: 1.2, alignment: 1.4, cohesion: 0.9, perception: 1.3, fov: 1.0, inertia: 1.2, chaos: 0.3, size: 1.15 },
+  { name: 'Scout',     zh: '斥候',   hue: [45, 65],   speed: 1.3, separation: 0.9, alignment: 0.7, cohesion: 0.6, perception: 1.5, fov: 1.15, inertia: 0.75, chaos: 1.7, size: 0.9 },
+  { name: 'Anchor',    zh: '錨定者', hue: [125, 145], speed: 0.75, separation: 1.4, alignment: 0.9, cohesion: 1.8, perception: 1.1, fov: 0.95, inertia: 1.35, chaos: 0.25, size: 1.3 },
+  { name: 'Trickster', zh: '詭術師', hue: [275, 295], speed: 1.6, separation: 0.5, alignment: 0.3, cohesion: 0.4, perception: 1.0, fov: 1.0, inertia: 0.5, chaos: 2.2, size: 1.0 },
+  { name: 'Protector', zh: '守護者', hue: [350, 10],  speed: 1.0, separation: 1.7, alignment: 1.1, cohesion: 1.2, perception: 1.4, fov: 1.1, inertia: 1.1, chaos: 0.6, size: 1.2 },
+];
+const HUE_BINS = 4;
+const MAX_PERCEPTION_MULT = Math.max(...SPECIES.map(s => s.perception));
+
+const PRESETS = [
+  { id: 'default', name: 'Default', zh: '預設', v: {} },
+  { id: 'highway', name: 'Highway', zh: '高速魚群', v: { separationWeight: 1.4, alignmentWeight: 3.2, cohesionWeight: 1.1, groupAffinity: 1.0, maxSpeed: 5, inertia: 0.9, perceptionRadius: 110, fieldOfView: 270, chaos: 0.05, leaderInfluence: 1.2 } },
+  { id: 'baitball', name: 'Bait Ball', zh: '餌球', v: { separationWeight: 1.1, alignmentWeight: 0.5, cohesionWeight: 2.8, groupAffinity: 2.0, maxSpeed: 3, inertia: 0.8, perceptionRadius: 100, fieldOfView: 330, chaos: 0.1, leaderInfluence: 0 } },
+  { id: 'mega', name: 'Mega School', zh: '千魚大群', v: { agentCount: 1200, separationWeight: 1.6, alignmentWeight: 2.0, cohesionWeight: 1.3, groupAffinity: 1.0, maxSpeed: 5.5, inertia: 0.9, perceptionRadius: 55, fieldOfView: 300, chaos: 0.15, leaderInfluence: 0.3 } },
+  { id: 'chaos', name: 'Chaos', zh: '混沌', v: { separationWeight: 2.5, alignmentWeight: 0.2, cohesionWeight: 0.3, groupAffinity: 0.5, maxSpeed: 5, inertia: 0.6, chaos: 1.6, leaderInfluence: 0 } },
+  { id: 'reef', name: 'Reef Life', zh: '掠食生態', v: { agentCount: 450, predatorCount: 3, contagion: 0.6, fleeStrength: 1.2 }, setup: 'reef' },
+];
+
+// ---------------------------------------------------------------- state (SoA)
+let n = 0;
+let px = new Float32Array(MAX_FISH), py = new Float32Array(MAX_FISH);
+let vx = new Float32Array(MAX_FISH), vy = new Float32Array(MAX_FISH);
+let nvx = new Float32Array(MAX_FISH), nvy = new Float32Array(MAX_FISH);
+let panic = new Float32Array(MAX_FISH), npanic = new Float32Array(MAX_FISH);
+const sp = new Uint8Array(MAX_FISH), bin = new Uint8Array(MAX_FISH), leader = new Uint8Array(MAX_FISH);
+const size = new Float32Array(MAX_FISH), phase = new Float32Array(MAX_FISH), wander = new Float32Array(MAX_FISH), fed = new Float32Array(MAX_FISH);
+
+let predators = [];   // {x,y,vx,vy,cool,phase,target}
+let rocks = [];       // {x,y,r,pts:[], moss:[]}
+let foods = [];       // {x,y,vx,vy,life,eaten}
+let waves = [];       // {x,y,r,maxR}
+let lures = [];       // {x,y,life}
+let bubbles = [];     // {x,y,r,vy,life}
+let plankton = [];
+const panicHold = { active: false, x: 0, y: 0 };
+const foodHold = { active: false, x: 0, y: 0, t: 0 };
+
+const stats = { eaten: 0, eatenBy: [0, 0, 0, 0, 0], spawnedBy: [0, 0, 0, 0, 0], polarization: 0, schools: 0, largest: 0, simMs: 0 };
+const hist = { pol: [], big: [] };
+let stepCount = 0;
+let paused = false, speedMult = 1;
+let tool = 'wave';
+let focus = 0;
+
+// ---------------------------------------------------------------- canvas
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const trail = document.createElement('canvas');
+const tctx = trail.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+
+function resize() {
+  const oldW = W, oldH = H;
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  for (const cv of [canvas, trail]) { cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); }
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  tctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (oldW > 0) { // keep the spatial distribution when the window changes
+    const sx = W / oldW, sy = H / oldH;
+    for (let i = 0; i < n; i++) { px[i] *= sx; py[i] *= sy; }
+    for (const o of [...predators, ...rocks, ...foods, ...lures]) { o.x *= sx; o.y *= sy; }
+  }
+  initPlankton();
+  resizeSpark();
+}
+
+// ---------------------------------------------------------------- spawning
+function normalizedWeights() {
+  const s = CONFIG.speciesWeights.reduce((a, b) => a + b, 0);
+  return s <= 0 ? SPECIES.map(() => 1 / SPECIES.length) : CONFIG.speciesWeights.map(w => w / s);
+}
+function pickSpecies() {
+  const w = normalizedWeights(); let r = Math.random(), acc = 0;
+  for (let i = 0; i < w.length; i++) { acc += w[i]; if (r <= acc) return i; }
+  return w.length - 1;
+}
+function spawnFish(x, y, angle) {
+  if (n >= MAX_FISH) return -1;
+  const i = n++;
+  const s = pickSpecies();
+  sp[i] = s; bin[i] = (Math.random() * HUE_BINS) | 0; leader[i] = Math.random() < 0.05 ? 1 : 0;
+  size[i] = SPECIES[s].size * (0.88 + Math.random() * 0.24);
+  const a = angle ?? Math.random() * TAU, v = 1 + Math.random() * 2;
+  px[i] = x; py[i] = y; vx[i] = Math.cos(a) * v; vy[i] = Math.sin(a) * v;
+  panic[i] = 0; phase[i] = Math.random() * TAU; wander[i] = 0; fed[i] = 0;
+  stats.spawnedBy[s]++;
+  return i;
+}
+function removeFish(i) { // swap-remove
+  const j = --n;
+  if (i === j) return;
+  px[i] = px[j]; py[i] = py[j]; vx[i] = vx[j]; vy[i] = vy[j]; panic[i] = panic[j];
+  sp[i] = sp[j]; bin[i] = bin[j]; leader[i] = leader[j]; size[i] = size[j]; phase[i] = phase[j]; wander[i] = wander[j]; fed[i] = fed[j];
+  if (focus === j) focus = i;
+}
+function spawnAtEdge() {
+  const side = (Math.random() * 4) | 0;
+  let x, y, a;
+  if (side === 0) { x = 0; y = Math.random() * H; a = 0; }
+  else if (side === 1) { x = W; y = Math.random() * H; a = Math.PI; }
+  else if (side === 2) { x = Math.random() * W; y = 0; a = Math.PI / 2; }
+  else { x = Math.random() * W; y = H; a = -Math.PI / 2; }
+  spawnFish(x, y, a + (Math.random() - 0.5));
+}
+function setFishCount(target) {
+  target = Math.max(0, Math.min(MAX_FISH, target | 0));
+  while (n < target) spawnFish(Math.random() * W, Math.random() * H);
+  if (n > target) n = target;
+  if (focus >= n) focus = 0;
+}
+function makePredator(x, y) {
+  const a = Math.random() * TAU;
+  return { x, y, vx: Math.cos(a) * 2, vy: Math.sin(a) * 2, cool: 0, phase: Math.random() * TAU, target: -1, wander: 0 };
+}
+function setPredatorCount(k) {
+  while (predators.length < k) predators.push(makePredator(Math.random() * W, Math.random() * H));
+  predators.length = Math.min(predators.length, k);
+}
+function makeRock(x, y, r) {
+  const pts = [], m = 13;
+  for (let k = 0; k < m; k++) pts.push(0.82 + Math.random() * 0.26);
+  const moss = [];
+  for (let k = 0; k < 4; k++) moss.push({ a: Math.random() * TAU, d: 0.2 + Math.random() * 0.5, s: 0.07 + Math.random() * 0.09 });
+  return { x, y, r, pts, moss };
+}
+function init() {
+  n = 0; stats.eaten = 0; stats.eatenBy.fill(0); stats.spawnedBy.fill(0);
+  waves = []; lures = []; foods = []; bubbles = [];
+  hist.pol.length = 0; hist.big.length = 0;
+  setFishCount(CONFIG.agentCount);
+  predators = []; setPredatorCount(CONFIG.predatorCount);
+  tctx.clearRect(0, 0, W, H);
+  computeMetrics();
+}
+
+// ---------------------------------------------------------------- spatial hash (toroidal)
+let gCols = 1, gRows = 1, gCw = 1, gCh = 1;
+let cellStart = new Int32Array(1), cellIdx = new Int32Array(MAX_FISH), fishCell = new Int32Array(MAX_FISH);
+function buildGrid(minCell) {
+  gCols = Math.max(1, Math.floor(W / minCell)); gRows = Math.max(1, Math.floor(H / minCell));
+  gCw = W / gCols; gCh = H / gRows;
+  const nc = gCols * gRows;
+  if (cellStart.length < nc + 1) cellStart = new Int32Array(nc + 1);
+  cellStart.fill(0, 0, nc + 1);
+  for (let i = 0; i < n; i++) {
+    let cx = (px[i] / gCw) | 0, cy = (py[i] / gCh) | 0;
+    if (cx >= gCols) cx = gCols - 1; else if (cx < 0) cx = 0;
+    if (cy >= gRows) cy = gRows - 1; else if (cy < 0) cy = 0;
+    const c = cx + cy * gCols; fishCell[i] = c; cellStart[c + 1]++;
+  }
+  for (let c = 0; c < nc; c++) cellStart[c + 1] += cellStart[c];
+  const fill = cellStart.slice(0, nc);
+  for (let i = 0; i < n; i++) cellIdx[fill[fishCell[i]]++] = i;
+}
+// neighbor cell list for cell c (deduplicated when the grid is < 3 cells wide)
+const nbCells = new Int32Array(9);
+function neighborCells(c) {
+  const cx = c % gCols, cy = (c / gCols) | 0;
+  const x0 = gCols >= 3 ? -1 : 0, x1 = gCols >= 3 ? 1 : gCols - 1;
+  const y0 = gRows >= 3 ? -1 : 0, y1 = gRows >= 3 ? 1 : gRows - 1;
+  let k = 0;
+  for (let oy = y0; oy <= y1; oy++) {
+    const ry = (cy + oy + gRows) % gRows;
+    for (let ox = x0; ox <= x1; ox++) nbCells[k++] = ((cx + ox + gCols) % gCols) + ry * gCols;
+  }
+  return k;
+}
+function wrapD(d, L) { return d > L * 0.5 ? d - L : (d < -L * 0.5 ? d + L : d); }
+
+// ---------------------------------------------------------------- simulation step
+const spc = SPECIES.map(() => ({}));
+function step() {
+  const t0 = performance.now();
+  const halfW = W * 0.5, halfH = H * 0.5;
+  const maxForce = INTERNAL.maxForce;
+  buildGrid(Math.max(CONFIG.perceptionRadius * MAX_PERCEPTION_MULT, INTERNAL.schoolLink, 20));
+
+  for (let s = 0; s < SPECIES.length; s++) {
+    const P = SPECIES[s], q = spc[s];
+    q.perR = CONFIG.perceptionRadius * P.perception; q.perR2 = q.perR * q.perR;
+    q.sepR = INTERNAL.separationRadius * P.separation; q.sepR2 = q.sepR * q.sepR;
+    q.maxSp = CONFIG.maxSpeed * P.speed;
+    const fov = CONFIG.fieldOfView * P.fov;
+    q.cosHalf = fov >= 360 ? -2 : Math.cos((fov * Math.PI / 180) / 2);
+    q.inertia = Math.min(0.99, CONFIG.inertia * P.inertia);
+    q.chaos = CONFIG.chaos * P.chaos;
+    q.wSep = CONFIG.separationWeight * P.separation;
+    q.wAli = CONFIG.alignmentWeight * P.alignment;
+    q.wCoh = CONFIG.cohesionWeight * CONFIG.groupAffinity * P.cohesion;
+    q.fleeR = 140 * P.perception;
+  }
+  const hasFood = foods.length > 0;
+  const nPred = predators.length;
+
+  for (let i = 0; i < n; i++) {
+    const q = spc[sp[i]];
+    const x = px[i], y = py[i], ux = vx[i], uy = vy[i];
+    const spd = Math.hypot(ux, uy) || 1e-6;
+    const hx = ux / spd, hy = uy / spd;
+    let sepX = 0, sepY = 0, sepN = 0, aliX = 0, aliY = 0, cohX = 0, cohY = 0, total = 0;
+    let ldX = 0, ldY = 0, ldN = 0, maxNP = 0;
+    let p = panic[i] > 0 ? panic[i] - 1 : 0;
+
+    const kc = neighborCells(fishCell[i]);
+    for (let a = 0; a < kc; a++) {
+      const c = nbCells[a];
+      for (let b = cellStart[c], e = cellStart[c + 1]; b < e; b++) {
+        const j = cellIdx[b];
+        if (j === i) continue;
+        let dx = px[j] - x, dy = py[j] - y;
+        if (dx > halfW) dx -= W; else if (dx < -halfW) dx += W;
+        if (dy > halfH) dy -= H; else if (dy < -halfH) dy += H;
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= q.perR2 || d2 === 0) continue;
+        // separation: omnidirectional (lateral line), weighted 1/d
+        if (d2 < q.sepR2) { sepX -= dx / d2; sepY -= dy / d2; sepN++; }
+        const d = Math.sqrt(d2);
+        if (dx * hx + dy * hy < q.cosHalf * d) continue; // outside field of view
+        aliX += vx[j]; aliY += vy[j];
+        cohX += dx; cohY += dy; total++;
+        if (leader[j] && !leader[i]) { ldX += dx / d; ldY += dy / d; ldN++; }
+        if (panic[j] > maxNP) maxNP = panic[j];
+      }
+    }
+
+    let ax = 0, ay = 0;
+    const maxSp = q.maxSp;
+    if (sepN > 0) {
+      let m = Math.hypot(sepX, sepY);
+      if (m > 0) {
+        let fx = sepX / m * maxSp - ux, fy = sepY / m * maxSp - uy;
+        m = Math.hypot(fx, fy); const lim = maxForce * 2;
+        if (m > lim) { fx *= lim / m; fy *= lim / m; }
+        ax += fx * q.wSep; ay += fy * q.wSep;
+      }
+    }
+    if (total > 0) {
+      let m = Math.hypot(aliX, aliY);
+      if (m > 0) {
+        let fx = aliX / m * maxSp - ux, fy = aliY / m * maxSp - uy;
+        m = Math.hypot(fx, fy); if (m > maxForce) { fx *= maxForce / m; fy *= maxForce / m; }
+        ax += fx * q.wAli; ay += fy * q.wAli;
+      }
+      m = Math.hypot(cohX, cohY);
+      if (m > 0) {
+        let fx = cohX / m * maxSp - ux, fy = cohY / m * maxSp - uy;
+        m = Math.hypot(fx, fy); if (m > maxForce) { fx *= maxForce / m; fy *= maxForce / m; }
+        ax += fx * q.wCoh; ay += fy * q.wCoh;
+      }
+    }
+    if (ldN > 0 && CONFIG.leaderInfluence > 0) {
+      let m = Math.hypot(ldX, ldY);
+      if (m > 0) {
+        let fx = ldX / m * maxSp - ux, fy = ldY / m * maxSp - uy;
+        m = Math.hypot(fx, fy); if (m > maxForce) { fx *= maxForce / m; fy *= maxForce / m; }
+        ax += fx * CONFIG.leaderInfluence * 2; ay += fy * CONFIG.leaderInfluence * 2;
+      }
+    }
+
+    // chaos: smooth lateral wander + a little white noise
+    if (q.chaos > 0) {
+      let w = wander[i] + (Math.random() - 0.5) * 0.5; w *= 0.97; wander[i] = w;
+      const lat = Math.sin(w) * q.chaos * 0.45;
+      const na = Math.random() * TAU, nm = q.chaos * 0.12;
+      ax += -hy * lat + Math.cos(na) * nm; ay += hx * lat + Math.sin(na) * nm;
+    }
+
+    // panic contagion: alarm spreads through visible neighbours
+    if (maxNP > 8 && CONFIG.contagion > 0 && Math.random() < CONFIG.contagion * 0.3) {
+      const np = maxNP * 0.8; if (np > p) p = np;
+    }
+
+    // predators: flee
+    for (let k = 0; k < nPred; k++) {
+      const P = predators[k];
+      let dx = x - P.x, dy = y - P.y;
+      if (dx > halfW) dx -= W; else if (dx < -halfW) dx += W;
+      if (dy > halfH) dy -= H; else if (dy < -halfH) dy += H;
+      const d2 = dx * dx + dy * dy, R = q.fleeR;
+      if (d2 < R * R && d2 > 0) {
+        const d = Math.sqrt(d2), w = (1 - d / R) * CONFIG.fleeStrength * 0.7;
+        ax += dx / d * w; ay += dy / d * w;
+        if (d < R * 0.6 && p < 45) p = 45;
+      }
+    }
+
+    // shockwaves: impulse when the expanding front passes
+    for (let k = 0; k < waves.length; k++) {
+      const wv = waves[k];
+      const dx = x - wv.x, dy = y - wv.y, d = Math.hypot(dx, dy);
+      if (d > 0 && Math.abs(d - wv.r) < 22) {
+        const f = CONFIG.disturbanceStrength * 0.9 * (1 - wv.r / wv.maxR);
+        ax += dx / d * f; ay += dy / d * f;
+        if (p < 30) p = 30;
+      }
+    }
+    // panic source (continuous repulsion)
+    if (panicHold.active) {
+      const dx = x - panicHold.x, dy = y - panicHold.y, d = Math.hypot(dx, dy);
+      if (d < 150 && d > 0) {
+        const f = CONFIG.disturbanceStrength * 0.2;
+        ax += dx / d * f; ay += dy / d * f;
+        if (p < 20) p = 20;
+      }
+    }
+    // lures (temporary attraction)
+    for (let k = 0; k < lures.length; k++) {
+      const L = lures[k];
+      const dx = L.x - x, dy = L.y - y, d = Math.hypot(dx, dy);
+      if (d < 300 && d > 1) {
+        const f = CONFIG.disturbanceStrength * 0.3 * L.life;
+        ax += dx / d * f; ay += dy / d * f;
+      }
+    }
+    // food: seek nearest pellet within perception
+    if (hasFood) {
+      let best = -1, bd2 = q.perR2;
+      for (let k = 0; k < foods.length; k++) {
+        const F = foods[k]; if (F.eaten) continue;
+        const dx = F.x - x, dy = F.y - y, d2 = dx * dx + dy * dy;
+        if (d2 < bd2) { bd2 = d2; best = k; }
+      }
+      if (best >= 0) {
+        const F = foods[best], d = Math.sqrt(bd2);
+        if (d < 5 + size[i] * 2) { F.eaten = true; fed[i] = 40; }
+        else {
+          let fx = (F.x - x) / d * maxSp - ux, fy = (F.y - y) / d * maxSp - uy;
+          const m = Math.hypot(fx, fy), lim = maxForce * 2;
+          if (m > lim) { fx *= lim / m; fy *= lim / m; }
+          ax += fx * 1.5; ay += fy * 1.5;
         }
+      }
+    }
+    // obstacles
+    for (let k = 0; k < rocks.length; k++) {
+      const R = rocks[k];
+      const dx = x - R.x, dy = y - R.y, d = Math.hypot(dx, dy), edge = R.r + 45;
+      if (d < edge && d > 0) {
+        const w = 1 - Math.max(0, d - R.r) / 45;
+        const f = w * w * 1.3;
+        ax += dx / d * f; ay += dy / d * f;
+      }
+    }
 
-        // --- Constants & Config ---
-        const CONFIG = {
-            agentCount: 250,
-            // Boids Weights
-            separationWeight: 1.5,
-            alignmentWeight: 1.0,
-            cohesionWeight: 1.0,
-            // Parameters
-            maxSpeed: 4.0,
-            perceptionRadius: 80,
-            chaos: 0.2,
-            leaderInfluence: 0.5,
-            disturbanceStrength: 5.0, // Used for interaction magnitude
-            inertia: 0.85,
-            groupAffinity: 1.0,
-            fieldOfView: 270, 
-            
-            // Internal
-            maxForce: 0.1,
-            separationRadius: 25,
-            debug: false
-        };
-        CONFIG.speciesWeights = [20, 20, 20, 20, 20];
+    // integrate velocity (inertia blend, panic = faster & twitchier)
+    const pan = p > 0;
+    const cap = maxSp * (pan ? 1.5 : 1);
+    let dvx = ux + ax, dvy = uy + ay;
+    let m = Math.hypot(dvx, dvy);
+    if (m > cap) { dvx *= cap / m; dvy *= cap / m; }
+    const inr = pan ? q.inertia * 0.5 : q.inertia;
+    let wx = ux * inr + dvx * (1 - inr), wy = uy * inr + dvy * (1 - inr);
+    m = Math.hypot(wx, wy);
+    const minSp = maxSp * 0.3;
+    if (m > cap) { wx *= cap / m; wy *= cap / m; }
+    else if (m < minSp) { if (m > 1e-6) { wx *= minSp / m; wy *= minSp / m; } else { wx = hx * minSp; wy = hy * minSp; } }
+    nvx[i] = wx; nvy[i] = wy; npanic[i] = p;
+  }
 
-        // Distinct fish archetypes with subtle behavior differences
-        const FISH_TYPES = [
-            {
-            name: 'Navigator',
-            hueRange: [205, 220],   // 深藍
-            speed: 1.1,
-            separation: 1.2,
-            alignment: 1.4,
-            cohesion: 0.9,
-            perception: 1.3,
-            inertia: 1.2,
-            chaos: 0.3,
-            size: 1.15
-            },
-            {
-            name: 'Scout',
-            hueRange: [45, 65],   // 黃
-            speed: 1.3,
-            separation: 0.9,
-            alignment: 0.7,
-            cohesion: 0.6,
-            perception: 1.5,
-            inertia: 0.75,
-            chaos: 1.7,
-            size: 0.9
-            },
-            {
-            name: 'Anchor',
-            hueRange: [125, 145],   // 綠
-            speed: 0.75,
-            separation: 1.4,
-            alignment: 0.9,
-            cohesion: 1.8,
-            perception: 1.1,
-            inertia: 1.35,
-            chaos: 0.25,
-            size: 1.3
-            },
-            {
-            name: 'Trickster',
-            hueRange: [275, 295],   // 紫
-            speed: 1.6,
-            separation: 0.5,
-            alignment: 0.3,
-            cohesion: 0.4,
-            perception: 1.0,
-            inertia: 0.5,
-            chaos: 2.2,
-            size: 1.0
-            },
-            {
-            name: 'Protector',
-            hueRange: [350, 10],   // 紅
-            speed: 1.0,
-            separation: 1.7,
-            alignment: 1.1,
-            cohesion: 1.2,
-            perception: 1.4,
-            inertia: 1.1,
-            chaos: 0.6,
-            size: 1.2
-            },
-        ];
+  // swap velocity / panic buffers (synchronous update)
+  let t = vx; vx = nvx; nvx = t; t = vy; vy = nvy; nvy = t; t = panic; panic = npanic; npanic = t;
 
-        function normalizedWeights() {
-            const sum = CONFIG.speciesWeights.reduce((a, b) => a + b, 0);
-            if (sum <= 0) {
-                const fallback = 1 / FISH_TYPES.length;
-                return FISH_TYPES.map(() => fallback);
-            }
-            return CONFIG.speciesWeights.map(w => w / sum);
+  for (let i = 0; i < n; i++) {
+    let x = px[i] + vx[i], y = py[i] + vy[i];
+    if (x >= W) x -= W; else if (x < 0) x += W;
+    if (y >= H) y -= H; else if (y < 0) y += H;
+    for (let k = 0; k < rocks.length; k++) { // hard constraint
+      const R = rocks[k], dx = x - R.x, dy = y - R.y, d = Math.hypot(dx, dy), r = R.r + 2;
+      if (d < r) { if (d < 1e-3) { x += r; } else { x = R.x + dx / d * r; y = R.y + dy / d * r; } }
+    }
+    px[i] = x; py[i] = y;
+    phase[i] += 0.12 + Math.hypot(vx[i], vy[i]) * 0.11;
+    if (fed[i] > 0) fed[i]--;
+  }
+
+  stepPredators(halfW, halfH);
+  stepWorld();
+
+  if (CONFIG.respawn && n < CONFIG.agentCount && stepCount % 12 === 0) spawnAtEdge();
+  stepCount++;
+  if (stepCount % 10 === 0) computeMetrics();
+  stats.simMs = stats.simMs * 0.9 + (performance.now() - t0) * 0.1;
+}
+
+function stepPredators(halfW, halfH) {
+  const huntR = 260, huntR2 = huntR * huntR, cosHalf = Math.cos(110 * Math.PI / 180);
+  for (const P of predators) {
+    const baseSp = CONFIG.maxSpeed * CONFIG.predatorSpeed;
+    const maxSp = baseSp * (P.cool > 0 ? 0.5 : 1);
+    const spd = Math.hypot(P.vx, P.vy) || 1e-6, hx = P.vx / spd, hy = P.vy / spd;
+    let ax = 0, ay = 0;
+    P.target = -1;
+    if (P.cool > 0) P.cool--;
+    else {
+      let best = -1, bd2 = huntR2, bdx = 0, bdy = 0;
+      for (let i = 0; i < n; i++) {
+        let dx = px[i] - P.x, dy = py[i] - P.y;
+        if (dx > halfW) dx -= W; else if (dx < -halfW) dx += W;
+        if (dy > halfH) dy -= H; else if (dy < -halfH) dy += H;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < bd2 && dx * hx + dy * hy >= cosHalf * Math.sqrt(d2)) { bd2 = d2; best = i; bdx = dx; bdy = dy; }
+      }
+      if (best >= 0) {
+        const d = Math.sqrt(bd2);
+        if (d < 7 + size[best] * 3) {
+          const s = sp[best];
+          stats.eaten++; stats.eatenBy[s]++;
+          for (let k = 0; k < 6; k++) bubbles.push({ x: px[best], y: py[best], r: 1 + Math.random() * 2.5, vy: -0.4 - Math.random() * 0.8, vx: (Math.random() - 0.5) * 0.8, life: 1 });
+          removeFish(best);
+          P.cool = 110;
+        } else {
+          P.target = best;
+          // lead the target slightly
+          const lead = Math.min(d / (maxSp + 1e-6), 12);
+          const tx = bdx + vx[best] * lead, ty = bdy + vy[best] * lead, tm = Math.hypot(tx, ty) || 1;
+          let fx = tx / tm * maxSp - P.vx, fy = ty / tm * maxSp - P.vy;
+          const m = Math.hypot(fx, fy), lim = 0.16;
+          if (m > lim) { fx *= lim / m; fy *= lim / m; }
+          ax += fx; ay += fy;
         }
+      }
+    }
+    if (P.target < 0) { // cruise
+      P.wander = (P.wander + (Math.random() - 0.5) * 0.3) * 0.98;
+      ax += (-hy * Math.sin(P.wander) + hx * 0.3) * 0.05; ay += (hx * Math.sin(P.wander) + hy * 0.3) * 0.05;
+    }
+    for (const Q of predators) { // spacing between predators
+      if (Q === P) continue;
+      const dx = wrapD(P.x - Q.x, W), dy = wrapD(P.y - Q.y, H), d = Math.hypot(dx, dy);
+      if (d < 90 && d > 0) { ax += dx / d * 0.08; ay += dy / d * 0.08; }
+    }
+    for (const R of rocks) {
+      const dx = P.x - R.x, dy = P.y - R.y, d = Math.hypot(dx, dy);
+      if (d < R.r + 50 && d > 0) { const w = 1 - Math.max(0, d - R.r) / 50; ax += dx / d * w * 0.6; ay += dy / d * w * 0.6; }
+    }
+    P.vx += ax; P.vy += ay;
+    let m = Math.hypot(P.vx, P.vy);
+    if (m > maxSp) { P.vx *= maxSp / m; P.vy *= maxSp / m; }
+    else if (m < baseSp * 0.35) { const k = baseSp * 0.35 / (m || 1); P.vx *= k; P.vy *= k; }
+    P.x += P.vx; P.y += P.vy;
+    if (P.x >= W) P.x -= W; else if (P.x < 0) P.x += W;
+    if (P.y >= H) P.y -= H; else if (P.y < 0) P.y += H;
+    for (const R of rocks) {
+      const dx = P.x - R.x, dy = P.y - R.y, d = Math.hypot(dx, dy), r = R.r + 6;
+      if (d < r && d > 0) { P.x = R.x + dx / d * r; P.y = R.y + dy / d * r; }
+    }
+    P.phase += 0.08 + Math.hypot(P.vx, P.vy) * 0.05;
+  }
+}
 
-        function pickFishProfile() {
-            const weights = normalizedWeights();
-            const r = Math.random();
-            let acc = 0;
-            for (let i = 0; i < weights.length; i++) {
-                acc += weights[i];
-                if (r <= acc) return FISH_TYPES[i];
-            }
-            return FISH_TYPES[FISH_TYPES.length - 1];
+function stepWorld() {
+  for (let k = waves.length - 1; k >= 0; k--) { const w = waves[k]; w.r += 7; if (w.r > w.maxR) waves.splice(k, 1); }
+  for (let k = lures.length - 1; k >= 0; k--) { const L = lures[k]; L.life -= 0.004; if (L.life <= 0) lures.splice(k, 1); }
+  if (foodHold.active && (foodHold.t++ % 5 === 0)) dropFood(foodHold.x, foodHold.y, 1);
+  for (let k = foods.length - 1; k >= 0; k--) {
+    const F = foods[k];
+    F.vx = F.vx * 0.98 + Math.sin((stepCount + k * 37) * 0.03) * 0.01;
+    F.x += F.vx; F.y += F.vy; F.life--;
+    if (F.eaten) { bubbles.push({ x: F.x, y: F.y, r: 1.2, vy: -0.5, vx: 0, life: 0.7 }); foods.splice(k, 1); }
+    else if (F.life <= 0 || F.y > H + 6) foods.splice(k, 1);
+  }
+  for (let k = bubbles.length - 1; k >= 0; k--) {
+    const b = bubbles[k]; b.x += b.vx + Math.sin((stepCount + k) * 0.1) * 0.15; b.y += b.vy; b.life -= 0.012;
+    if (b.life <= 0 || b.y < -5) bubbles.splice(k, 1);
+  }
+  if (bubbles.length > 300) bubbles.splice(0, bubbles.length - 300);
+}
+function dropFood(x, y, count) {
+  for (let k = 0; k < count && foods.length < 160; k++)
+    foods.push({ x: x + (Math.random() - 0.5) * 30, y: y + (Math.random() - 0.5) * 20, vx: (Math.random() - 0.5) * 0.4, vy: 0.22 + Math.random() * 0.15, life: 1500, eaten: false });
+}
+
+// ---------------------------------------------------------------- metrics
+const uf = new Int32Array(MAX_FISH), ufSize = new Int32Array(MAX_FISH);
+function find(a) { while (uf[a] !== a) { uf[a] = uf[uf[a]]; a = uf[a]; } return a; }
+function computeMetrics() {
+  if (n === 0) { stats.polarization = 0; stats.schools = 0; stats.largest = 0; return; }
+  let sx = 0, sy = 0;
+  for (let i = 0; i < n; i++) { const m = Math.hypot(vx[i], vy[i]) || 1; sx += vx[i] / m; sy += vy[i] / m; }
+  stats.polarization = Math.hypot(sx, sy) / n;
+  // schools = connected components (link distance) via union-find on the grid
+  buildGrid(Math.max(CONFIG.perceptionRadius * MAX_PERCEPTION_MULT, INTERNAL.schoolLink, 20));
+  const L2 = INTERNAL.schoolLink ** 2, halfW = W / 2, halfH = H / 2;
+  for (let i = 0; i < n; i++) { uf[i] = i; ufSize[i] = 1; }
+  for (let i = 0; i < n; i++) {
+    const kc = neighborCells(fishCell[i]);
+    for (let a = 0; a < kc; a++) {
+      const c = nbCells[a];
+      for (let b = cellStart[c], e = cellStart[c + 1]; b < e; b++) {
+        const j = cellIdx[b]; if (j <= i) continue;
+        let dx = px[j] - px[i], dy = py[j] - py[i];
+        if (dx > halfW) dx -= W; else if (dx < -halfW) dx += W;
+        if (dy > halfH) dy -= H; else if (dy < -halfH) dy += H;
+        if (dx * dx + dy * dy < L2) {
+          let ra = find(i), rb = find(j);
+          if (ra !== rb) { if (ufSize[ra] < ufSize[rb]) { const t = ra; ra = rb; rb = t; } uf[rb] = ra; ufSize[ra] += ufSize[rb]; }
         }
+      }
+    }
+  }
+  let schools = 0, largest = 0;
+  for (let i = 0; i < n; i++) if (uf[i] === i) { if (ufSize[i] >= 4) schools++; if (ufSize[i] > largest) largest = ufSize[i]; }
+  stats.schools = schools; stats.largest = largest / n;
+  hist.pol.push(stats.polarization); hist.big.push(stats.largest);
+  if (hist.pol.length > 240) { hist.pol.shift(); hist.big.shift(); }
+}
 
-        function randomHueInRange(range) {
-            const [min, max] = range;
-            if (max >= min) return min + Math.random() * (max - min);
-            const span = (360 - min) + max;
-            return (min + Math.random() * span) % 360;
+// ---------------------------------------------------------------- rendering
+const BUCKETS = SPECIES.length * HUE_BINS + 1; // + panic "flash"
+const PANIC_BUCKET = BUCKETS - 1;
+const bucketColor = [], bucketTrail = [];
+SPECIES.forEach((S, s) => {
+  const [a, b] = S.hue, span = b >= a ? b - a : 360 - a + b;
+  for (let k = 0; k < HUE_BINS; k++) {
+    const h = (a + span * (k + 0.5) / HUE_BINS) % 360;
+    bucketColor.push(`hsl(${h.toFixed(0)} 80% 63%)`);
+    bucketTrail.push(`hsla(${h.toFixed(0)}, 85%, 65%, 0.35)`);
+  }
+});
+bucketColor.push('#effaff'); bucketTrail.push('rgba(235,250,255,0.4)');
+const bucketCount = new Int32Array(BUCKETS);
+const bucketList = new Int32Array(BUCKETS * MAX_FISH);
+
+function makeGlow(r, color) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = r * 2;
+  const g = cv.getContext('2d'), gr = g.createRadialGradient(r, r, 0, r, r, r);
+  gr.addColorStop(0, color); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, r * 2, r * 2); return cv;
+}
+const GLOW_LEADER = makeGlow(32, 'rgba(250, 214, 90, 0.55)');
+const GLOW_FED = makeGlow(18, 'rgba(255, 190, 120, 0.6)');
+const GLOW_FOOD = makeGlow(10, 'rgba(255, 170, 90, 0.9)');
+
+function addFishPath(c, x, y, hx, hy, sz, ph) {
+  const w = Math.sin(ph) * sz * 0.45;
+  // local → world:  X = x + lx*hx - ly*hy,  Y = y + lx*hy + ly*hx
+  const P = (lx, ly) => [x + lx * hx - ly * hy, y + lx * hy + ly * hx];
+  const N = P(2.2 * sz, 0), C1 = P(0.6 * sz, -1.15 * sz), B1 = P(-1.0 * sz, -0.42 * sz);
+  const T1 = P(-2.15 * sz, -1.05 * sz + w), K = P(-1.6 * sz, w * 0.7), T2 = P(-2.15 * sz, 1.05 * sz + w);
+  const B2 = P(-1.0 * sz, 0.42 * sz), C2 = P(0.6 * sz, 1.15 * sz);
+  c.moveTo(N[0], N[1]);
+  c.quadraticCurveTo(C1[0], C1[1], B1[0], B1[1]);
+  c.lineTo(T1[0], T1[1]); c.lineTo(K[0], K[1]); c.lineTo(T2[0], T2[1]); c.lineTo(B2[0], B2[1]);
+  c.quadraticCurveTo(C2[0], C2[1], N[0], N[1]);
+  c.closePath();
+}
+
+let rayT = 0;
+const RAYS = Array.from({ length: 6 }, (_, k) => ({ f: (k + 0.5) / 6 + (Math.random() - 0.5) * 0.08, w: 40 + Math.random() * 70, s: 0.15 + Math.random() * 0.2, ph: Math.random() * TAU }));
+function drawRays(t) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const R of RAYS) {
+    const x0 = R.f * W + Math.sin(t * 0.0004 * R.s * 3 + R.ph) * 50;
+    const x1 = x0 + H * 0.35;
+    const a = 0.045 + 0.02 * Math.sin(t * 0.0007 * R.s + R.ph);
+    const g = ctx.createLinearGradient(0, 0, 0, H * 0.95);
+    g.addColorStop(0, `rgba(160, 220, 255, ${a})`); g.addColorStop(1, 'rgba(160, 220, 255, 0)');
+    ctx.fillStyle = g; ctx.beginPath();
+    ctx.moveTo(x0 - R.w * 0.5, 0); ctx.lineTo(x0 + R.w * 0.5, 0);
+    ctx.lineTo(x1 + R.w * 1.8, H); ctx.lineTo(x1 - R.w * 1.8, H); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+function initPlankton() {
+  const k = Math.max(50, Math.min(240, Math.round(W * H / 9000)));
+  plankton = Array.from({ length: k }, () => ({ x: Math.random() * W, y: Math.random() * H, z: 0.3 + Math.random() * 0.7, ph: Math.random() * TAU }));
+}
+function drawPlankton(t, advance) {
+  const tiers = ['rgba(180,220,240,0.18)', 'rgba(190,230,245,0.3)', 'rgba(210,240,250,0.45)'];
+  for (let tier = 0; tier < 3; tier++) {
+    ctx.fillStyle = tiers[tier]; ctx.beginPath();
+    for (const p of plankton) {
+      const zt = p.z < 0.53 ? 0 : (p.z < 0.77 ? 1 : 2);
+      if (zt !== tier) continue;
+      if (advance) {
+        p.x += (Math.sin(t * 0.0003 + p.ph) * 0.12 + 0.05) * p.z; p.y -= 0.04 * p.z;
+        if (p.x > W) p.x -= W; if (p.y < 0) p.y += H;
+      }
+      const s = 0.8 + p.z * 1.4; ctx.rect(p.x, p.y, s, s);
+    }
+    ctx.fill();
+  }
+}
+function drawRock(R) {
+  const g = ctx.createRadialGradient(R.x - R.r * 0.35, R.y - R.r * 0.4, R.r * 0.1, R.x, R.y, R.r * 1.1);
+  g.addColorStop(0, '#4a5d70'); g.addColorStop(0.6, '#2b3a4b'); g.addColorStop(1, '#17212d');
+  ctx.beginPath();
+  const m = R.pts.length;
+  for (let k = 0; k <= m; k++) {
+    const a = k / m * TAU, rr = R.r * R.pts[k % m] * 1.08;
+    const X = R.x + Math.cos(a) * rr, Y = R.y + Math.sin(a) * rr;
+    k === 0 ? ctx.moveTo(X, Y) : ctx.lineTo(X, Y);
+  }
+  ctx.closePath(); ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = 'rgba(160, 200, 230, 0.14)'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.fillStyle = 'rgba(74, 160, 120, 0.22)';
+  for (const s of R.moss) { ctx.beginPath(); ctx.arc(R.x + Math.cos(s.a) * s.d * R.r, R.y + Math.sin(s.a) * s.d * R.r, s.s * R.r, 0, TAU); ctx.fill(); }
+}
+function drawPredator(P) {
+  const spd = Math.hypot(P.vx, P.vy) || 1, hx = P.vx / spd, hy = P.vy / spd;
+  const sz = 5.2, w = Math.sin(P.phase) * sz * 0.7;
+  ctx.save(); ctx.translate(P.x, P.y); ctx.transform(hx, hy, -hy, hx, 0, 0);
+  const g = ctx.createLinearGradient(0, -sz * 1.3, 0, sz * 1.3);
+  g.addColorStop(0, P.cool > 0 ? '#6b7f96' : '#5b6f88'); g.addColorStop(0.55, '#a9b8c9'); g.addColorStop(1, '#dbe5ee');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(4.6 * sz, 0);
+  ctx.quadraticCurveTo(3.0 * sz, -1.25 * sz, 0.6 * sz, -1.15 * sz);
+  ctx.lineTo(0.0, -2.5 * sz); ctx.lineTo(-0.9 * sz, -1.0 * sz); // dorsal fin
+  ctx.quadraticCurveTo(-2.6 * sz, -0.7 * sz, -3.4 * sz, -0.2 * sz + w * 0.4);
+  ctx.lineTo(-4.8 * sz, -1.9 * sz + w); ctx.lineTo(-4.2 * sz, w * 0.6); ctx.lineTo(-4.6 * sz, 1.3 * sz + w);
+  ctx.lineTo(-3.4 * sz, 0.2 * sz + w * 0.4);
+  ctx.quadraticCurveTo(-1.5 * sz, 0.9 * sz, 0.8 * sz, 1.05 * sz);
+  ctx.lineTo(0.2 * sz, 1.9 * sz); ctx.lineTo(1.6 * sz, 1.0 * sz); // pectoral fin
+  ctx.quadraticCurveTo(3.4 * sz, 1.0 * sz, 4.6 * sz, 0);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(10, 20, 35, 0.45)'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = '#0b1622'; ctx.beginPath(); ctx.arc(3.2 * sz, -0.35 * sz, 0.28 * sz, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+
+function render(t, advanced) {
+  const streak = 0.6 + Math.min(advanced, 6) * 1.0;
+  ctx.clearRect(0, 0, W, H);
+  if (CONFIG.rays) drawRays(t);
+  if (CONFIG.plankton) drawPlankton(t, advanced);
+
+  // world objects (below fish)
+  for (const R of rocks) drawRock(R);
+  for (const L of lures) {
+    const pulse = 18 + Math.sin(t * 0.008) * 4;
+    ctx.beginPath(); ctx.arc(L.x, L.y, pulse, 0, TAU); ctx.fillStyle = `rgba(52, 211, 153, ${L.life * 0.35})`; ctx.fill();
+    ctx.setLineDash([4, 8]); ctx.beginPath(); ctx.arc(L.x, L.y, 300 * L.life, 0, TAU);
+    ctx.strokeStyle = `rgba(52, 211, 153, ${L.life * 0.25})`; ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]);
+  }
+  for (const F of foods) ctx.drawImage(GLOW_FOOD, F.x - 10, F.y - 10);
+
+  // classify fish into colour buckets
+  bucketCount.fill(0);
+  for (let i = 0; i < n; i++) {
+    const b = panic[i] > 30 ? PANIC_BUCKET : sp[i] * HUE_BINS + bin[i];
+    bucketList[b * MAX_FISH + bucketCount[b]++] = i;
+  }
+
+  // trails: fade the offscreen layer, then add a short streak per fish
+  if (CONFIG.trails) {
+    if (advanced) {
+      tctx.globalCompositeOperation = 'destination-out';
+      tctx.fillStyle = 'rgba(0,0,0,0.14)'; tctx.fillRect(0, 0, W, H);
+      tctx.globalCompositeOperation = 'source-over';
+      tctx.lineCap = 'round';
+      for (let b = 0; b < BUCKETS; b++) {
+        const cnt = bucketCount[b]; if (!cnt) continue;
+        tctx.strokeStyle = bucketTrail[b]; tctx.lineWidth = 1.6; tctx.beginPath();
+        for (let k = 0; k < cnt; k++) {
+          const i = bucketList[b * MAX_FISH + k];
+          const ex = vx[i] * streak, ey = vy[i] * streak;
+          if (Math.abs(ex) < W * 0.4 && Math.abs(ey) < H * 0.4) { tctx.moveTo(px[i] - ex, py[i] - ey); tctx.lineTo(px[i], py[i]); }
         }
+        tctx.stroke();
+      }
+    }
+    ctx.drawImage(trail, 0, 0, W, H);
+  }
 
-        // --- Agent Class ---
-        class Agent {
-            constructor(id, x, y, profile) {
-                this.id = id;
-                this.pos = new Vector(x, y);
-                this.vel = Vector.random2D().mult(Math.random() * 2 + 1);
-                this.acc = new Vector(0, 0);
-                this.profile = profile || pickFishProfile();
-                this.r = 3 * this.profile.size; 
-                
-                // Properties
-                this.isLeader = Math.random() < 0.05; 
-                this.hue = this.isLeader ? 45 : randomHueInRange(this.profile.hueRange); 
-                this.state = 'normal'; 
-            }
+  // glows
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < n; i++) {
+    if (leader[i]) ctx.drawImage(GLOW_LEADER, px[i] - 32, py[i] - 32);
+    else if (fed[i] > 0) { ctx.globalAlpha = fed[i] / 40; ctx.drawImage(GLOW_FED, px[i] - 18, py[i] - 18); ctx.globalAlpha = 1; }
+  }
+  ctx.restore();
 
-            edges(width, height) {
-                if (this.pos.x > width) this.pos.x = 0;
-                else if (this.pos.x < 0) this.pos.x = width;
-                if (this.pos.y > height) this.pos.y = 0;
-                else if (this.pos.y < 0) this.pos.y = height;
-            }
+  // fish bodies, one path per bucket
+  for (let b = 0; b < BUCKETS; b++) {
+    const cnt = bucketCount[b]; if (!cnt) continue;
+    ctx.fillStyle = bucketColor[b]; ctx.beginPath();
+    for (let k = 0; k < cnt; k++) {
+      const i = bucketList[b * MAX_FISH + k];
+      const s = Math.hypot(vx[i], vy[i]) || 1;
+      addFishPath(ctx, px[i], py[i], vx[i] / s, vy[i] / s, size[i] * 3 * (leader[i] ? 1.45 : 1), phase[i]);
+    }
+    ctx.fill();
+  }
 
-            isInFOV(targetPos) {
-                const fieldOfView = CONFIG.fieldOfView * this.profile.perception;
-                if (fieldOfView >= 360) return true;
-                let toTarget = Vector.sub(targetPos, this.pos);
-                let heading = this.vel.heading();
-                let angleToTarget = toTarget.heading();
-                let diff = angleToTarget - heading;
-                while (diff <= -Math.PI) diff += Math.PI * 2;
-                while (diff > Math.PI) diff -= Math.PI * 2;
-                let halfFOV = (fieldOfView * Math.PI / 180) / 2;
-                return Math.abs(diff) < halfFOV;
-            }
+  for (const P of predators) drawPredator(P);
 
-            flock(agents, mouseState, disturbances, attractors) {
-                let sep = new Vector(0, 0);
-                let ali = new Vector(0, 0);
-                let coh = new Vector(0, 0);
-                let leaderForce = new Vector(0, 0);
-                
-                let total = 0;
-                let leaderCount = 0;
+  // bubbles
+  ctx.strokeStyle = 'rgba(200, 235, 255, 0.55)'; ctx.lineWidth = 1;
+  for (const b of bubbles) { ctx.globalAlpha = Math.max(0, b.life); ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.stroke(); }
+  ctx.globalAlpha = 1;
 
-                const perceptionRadius = CONFIG.perceptionRadius * this.profile.perception;
-                const separationRadius = CONFIG.separationRadius * this.profile.separation;
-                const perceptionSq = perceptionRadius * perceptionRadius;
-                const separationSq = separationRadius * separationRadius;
-                const maxSpeed = CONFIG.maxSpeed * this.profile.speed;
+  // effects
+  for (const w of waves) {
+    const a = 1 - w.r / w.maxR;
+    ctx.beginPath(); ctx.arc(w.x, w.y, w.r, 0, TAU);
+    ctx.strokeStyle = `rgba(220, 245, 255, ${a * 0.85})`; ctx.lineWidth = 2.5 * a + 0.5; ctx.stroke();
+    ctx.beginPath(); ctx.arc(w.x, w.y, Math.max(0, w.r - 14), 0, TAU);
+    ctx.strokeStyle = `rgba(125, 211, 252, ${a * 0.35})`; ctx.lineWidth = 6 * a; ctx.stroke();
+  }
+  if (panicHold.active) {
+    const g = ctx.createRadialGradient(panicHold.x, panicHold.y, 0, panicHold.x, panicHold.y, 150);
+    g.addColorStop(0, 'rgba(251, 113, 133, 0.28)'); g.addColorStop(1, 'rgba(251, 113, 133, 0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(panicHold.x, panicHold.y, 150, 0, TAU); ctx.fill();
+    ctx.strokeStyle = `rgba(251, 113, 133, ${0.35 + 0.15 * Math.sin(t * 0.01)})`; ctx.lineWidth = 1.2; ctx.stroke();
+  }
 
-                for (let other of agents) {
-                    if (other === this) continue;
-                    let dSq = (this.pos.x - other.pos.x)**2 + (this.pos.y - other.pos.y)**2;
+  if (CONFIG.debug) drawDebug();
+}
 
-                    if (dSq < perceptionSq) {
-                        if (!this.isInFOV(other.pos)) continue;
+function drawDebug() {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(125, 211, 252, 0.08)'; ctx.lineWidth = 1; ctx.beginPath();
+  for (let c = 1; c < gCols; c++) { ctx.moveTo(c * gCw, 0); ctx.lineTo(c * gCw, H); }
+  for (let r = 1; r < gRows; r++) { ctx.moveTo(0, r * gCh); ctx.lineTo(W, r * gCh); }
+  ctx.stroke();
+  for (const P of predators) if (P.target >= 0 && P.target < n) {
+    ctx.strokeStyle = 'rgba(251,113,133,.6)'; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(P.x, P.y); ctx.lineTo(px[P.target], py[P.target]); ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (focus < n) {
+    const i = focus, S = SPECIES[sp[i]];
+    const perR = CONFIG.perceptionRadius * S.perception, sepR = INTERNAL.separationRadius * S.separation;
+    const fov = Math.min(360, CONFIG.fieldOfView * S.fov) * Math.PI / 180;
+    const h = Math.atan2(vy[i], vx[i]), x = px[i], y = py[i];
+    ctx.fillStyle = 'rgba(125, 211, 252, 0.08)'; ctx.beginPath(); ctx.moveTo(x, y);
+    ctx.arc(x, y, perR, h - fov / 2, h + fov / 2); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.5)'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, sepR, 0, TAU); ctx.strokeStyle = 'rgba(244, 114, 182, 0.6)'; ctx.stroke();
+    const cosHalf = Math.cos(fov / 2); let cnt = 0;
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath();
+    const s = Math.hypot(vx[i], vy[i]) || 1, hx = vx[i] / s, hy = vy[i] / s;
+    for (let j = 0; j < n; j++) {
+      if (j === i) continue;
+      const dx = wrapD(px[j] - x, W), dy = wrapD(py[j] - y, H), d = Math.hypot(dx, dy);
+      if (d < perR && (fov >= TAU - 1e-6 || dx * hx + dy * hy >= cosHalf * d)) { ctx.moveTo(x, y); ctx.lineTo(x + dx, y + dy); cnt++; }
+    }
+    ctx.stroke();
+    ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + vx[i] * 10, y + vy[i] * 10); ctx.stroke();
+    ctx.font = '11px ' + getComputedStyle(document.body).getPropertyValue('--mono');
+    ctx.fillStyle = 'rgba(226, 236, 245, 0.9)';
+    const tx = Math.min(x + 12, W - 330), ty = Math.max(y - 12, 16);
+    ctx.fillText(`#${i} ${S.name}${leader[i] ? ' ★' : ''}  nbrs ${cnt}  v ${s.toFixed(2)}  panic ${panic[i].toFixed(0)}`, tx, ty);
+  }
+  ctx.fillStyle = 'rgba(226, 236, 245, 0.75)'; ctx.font = '11px ' + getComputedStyle(document.body).getPropertyValue('--mono');
+  ctx.fillText(`sim ${stats.simMs.toFixed(2)} ms/step · grid ${gCols}×${gRows} · DPR ${DPR}`, W - 300, H - 90);
+  ctx.restore();
+}
 
-                        // Separation
-                        if (dSq < separationSq) {
-                            let diff = Vector.sub(this.pos, other.pos);
-                            diff.normalize();
-                            diff.div(Math.sqrt(dSq)); 
-                            sep.add(diff);
-                        }
+// ---------------------------------------------------------------- sparkline
+const spark = document.getElementById('spark'), sctx = spark.getContext('2d');
+function resizeSpark() {
+  const r = spark.getBoundingClientRect();
+  spark.width = Math.max(1, Math.round(r.width * DPR)); spark.height = Math.max(1, Math.round(r.height * DPR));
+  sctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+function drawSpark() {
+  const w = spark.width / DPR, h = spark.height / DPR;
+  sctx.clearRect(0, 0, w, h);
+  sctx.strokeStyle = 'rgba(255,255,255,0.06)'; sctx.lineWidth = 1;
+  sctx.beginPath(); sctx.moveTo(0, h / 2 + 0.5); sctx.lineTo(w, h / 2 + 0.5); sctx.stroke();
+  const draw = (arr, col) => {
+    if (arr.length < 2) return;
+    sctx.strokeStyle = col; sctx.lineWidth = 1.5; sctx.beginPath();
+    const dx = w / 239;
+    for (let k = 0; k < arr.length; k++) {
+      const X = w - (arr.length - 1 - k) * dx, Y = h - 2 - arr[k] * (h - 4);
+      k === 0 ? sctx.moveTo(X, Y) : sctx.lineTo(X, Y);
+    }
+    sctx.stroke();
+  };
+  draw(hist.big, '#fbbf24'); draw(hist.pol, '#7dd3fc');
+}
 
-                        // Ali & Coh
-                        ali.add(other.vel);
-                        coh.add(other.pos);
-                        total++;
+// ---------------------------------------------------------------- main loop
+let last = performance.now(), accum = 0, fps = 60, uiTick = 0;
+function frame(now) {
+  const dt = Math.min(100, now - last); last = now;
+  fps = fps * 0.92 + (1000 / Math.max(dt, 1)) * 0.08;
+  let steps = 0;
+  if (!paused) {
+    accum += dt * speedMult;
+    while (accum >= STEP_MS && steps < 6) { step(); accum -= STEP_MS; steps++; }
+    if (steps === 6) accum = 0; // avoid a spiral of death on slow machines
+  }
+  render(now, steps);
+  if (++uiTick % 8 === 0) updateStatsUI();
+  requestAnimationFrame(frame);
+}
+const $ = id => document.getElementById(id);
+function updateStatsUI() {
+  $('st-fish').textContent = n;
+  $('st-schools').textContent = stats.schools;
+  $('st-eaten').textContent = stats.eaten;
+  $('st-fps').textContent = Math.round(fps);
+  $('st-pol').textContent = stats.polarization.toFixed(2);
+  $('st-big').textContent = Math.round(stats.largest * 100) + '%';
+  SPECIES.forEach((_, s) => { const el = $('eat-' + s); if (el) el.textContent = `${stats.eatenBy[s]}/${stats.spawnedBy[s]}`; });
+  drawSpark();
+}
 
-                        // Leader
-                        if (other.isLeader && !this.isLeader) {
-                            let diff = Vector.sub(other.pos, this.pos);
-                            if (dSq > 0) diff.div(Math.sqrt(dSq));
-                            leaderForce.add(diff);
-                            leaderCount++;
-                        }
-                    }
-                }
+// ---------------------------------------------------------------- UI construction
+const SLIDERS = [
+  { g: 'g-rules', key: 'separationWeight', label: 'Separation', zh: '分離', min: 0, max: 5, step: 0.1, color: '#f472b6' },
+  { g: 'g-rules', key: 'alignmentWeight', label: 'Alignment', zh: '對齊', min: 0, max: 5, step: 0.1, color: '#22d3ee' },
+  { g: 'g-rules', key: 'cohesionWeight', label: 'Cohesion', zh: '凝聚', min: 0, max: 5, step: 0.1, color: '#34d399' },
+  { g: 'g-rules', key: 'groupAffinity', label: 'Group Affinity', zh: '群體親和', min: 0.1, max: 3, step: 0.1, color: '#a78bfa' },
+  { g: 'g-physics', key: 'agentCount', label: 'Fish Count', zh: '數量', min: 10, max: MAX_FISH, step: 10, color: '#7dd3fc', int: true },
+  { g: 'g-physics', key: 'maxSpeed', label: 'Max Speed', zh: '最大速度', min: 1, max: 10, step: 0.5 },
+  { g: 'g-physics', key: 'inertia', label: 'Inertia', zh: '慣性', min: 0, max: 0.99, step: 0.01 },
+  { g: 'g-physics', key: 'perceptionRadius', label: 'Perception', zh: '感知半徑', min: 10, max: 200, step: 5, int: true },
+  { g: 'g-physics', key: 'fieldOfView', label: 'Field of View', zh: '視角°', min: 45, max: 360, step: 15, int: true },
+  { g: 'g-emerge', key: 'chaos', label: 'Chaos', zh: '混沌', min: 0, max: 2, step: 0.05, color: '#fb923c' },
+  { g: 'g-emerge', key: 'leaderInfluence', label: 'Leader Influence', zh: '領導力', min: 0, max: 5, step: 0.1, color: '#facc15' },
+  { g: 'g-emerge', key: 'contagion', label: 'Panic Contagion', zh: '恐慌傳染', min: 0, max: 1, step: 0.05, color: '#fb7185' },
+  { g: 'g-emerge', key: 'disturbanceStrength', label: 'Disturbance', zh: '擾動強度', min: 1, max: 20, step: 1, color: '#f87171', int: true },
+  { g: 'g-eco', key: 'predatorCount', label: 'Sharks', zh: '掠食者', min: 0, max: 8, step: 1, color: '#94a3b8', int: true },
+  { g: 'g-eco', key: 'predatorSpeed', label: 'Shark Speed', zh: '掠食者速度', min: 0.6, max: 1.8, step: 0.05, color: '#94a3b8' },
+  { g: 'g-eco', key: 'fleeStrength', label: 'Flee Strength', zh: '逃避強度', min: 0, max: 3, step: 0.1, color: '#5eead4' },
+];
+const TOGGLES = [
+  { key: 'respawn', label: '自動補充魚群', g: 'g-eco' },
+  { key: 'trails', label: 'Trails 拖尾' }, { key: 'rays', label: 'Light 光束' },
+  { key: 'plankton', label: 'Plankton 浮游' }, { key: 'debug', label: 'Debug 視覺化' },
+];
+const sliderEls = {};
+function fmt(def, v) { return def.int ? String(Math.round(v)) : (def.step < 0.1 ? v.toFixed(2) : v.toFixed(1)); }
+function paintSlider(el) { const p = (el.value - el.min) / (el.max - el.min) * 100; el.style.setProperty('--p', p + '%'); }
+function onConfigChange(key) {
+  if (key === 'agentCount') setFishCount(CONFIG.agentCount);
+  if (key === 'predatorCount') setPredatorCount(CONFIG.predatorCount);
+  if (key === 'trails' && !CONFIG.trails) tctx.clearRect(0, 0, W, H);
+  markPreset(null);
+  saveState();
+}
+for (const def of SLIDERS) {
+  const row = document.createElement('div'); row.className = 'row';
+  const id = 'sl-' + def.key;
+  row.innerHTML = `<label for="${id}"><span>${def.color ? `<i class="dot" style="background:${def.color}"></i>` : ''}${def.label}<span class="zh">${def.zh}</span></span><output id="out-${def.key}"></output></label>
+    <input type="range" id="${id}" min="${def.min}" max="${def.max}" step="${def.step}">`;
+  $(def.g).appendChild(row);
+  const el = row.querySelector('input'); el.style.setProperty('--c', def.color || '#7dd3fc');
+  sliderEls[def.key] = { el, out: row.querySelector('output'), def };
+  el.addEventListener('input', () => {
+    CONFIG[def.key] = def.int ? parseInt(el.value) : parseFloat(el.value);
+    sliderEls[def.key].out.textContent = fmt(def, CONFIG[def.key]); paintSlider(el); onConfigChange(def.key);
+  });
+}
+const toggleEls = {};
+for (const tg of TOGGLES) {
+  const lab = document.createElement('label'); lab.className = 'toggle';
+  lab.innerHTML = `<input type="checkbox"><span class="sw"></span>${tg.label}`;
+  (tg.g ? $(tg.g) : $('g-display')).appendChild(lab);
+  const inp = lab.querySelector('input'); toggleEls[tg.key] = inp;
+  inp.addEventListener('change', () => { CONFIG[tg.key] = inp.checked ? 1 : 0; onConfigChange(tg.key); });
+}
+SPECIES.forEach((S, s) => {
+  const [a, b] = S.hue, mid = (a + ((b >= a ? b - a : 360 - a + b) / 2)) % 360;
+  const row = document.createElement('div'); row.className = 'row';
+  row.innerHTML = `<label for="sp-${s}"><span><i class="dot" style="background:hsl(${mid} 80% 63%)"></i>${S.name}<span class="zh">${S.zh}</span></span><output id="spw-${s}"></output></label>
+    <div class="species-row"><input type="range" id="sp-${s}" min="0" max="100" step="1"><span class="eaten" id="eat-${s}" title="eaten / spawned">0/0</span></div>`;
+  $('g-species').appendChild(row);
+  const el = row.querySelector('input'); el.style.setProperty('--c', `hsl(${mid} 80% 63%)`);
+  el.addEventListener('input', () => { CONFIG.speciesWeights[s] = parseFloat(el.value); paintSlider(el); updateWeightLabels(); markPreset(null); saveState(); });
+});
+function updateWeightLabels() { normalizedWeights().forEach((w, s) => { $('spw-' + s).textContent = Math.round(w * 100) + '%'; }); }
+function syncUI() {
+  for (const k in sliderEls) { const { el, out, def } = sliderEls[k]; el.value = CONFIG[k]; out.textContent = fmt(def, CONFIG[k]); paintSlider(el); }
+  for (const k in toggleEls) toggleEls[k].checked = !!CONFIG[k];
+  SPECIES.forEach((_, s) => { const el = $('sp-' + s); el.value = CONFIG.speciesWeights[s]; paintSlider(el); });
+  updateWeightLabels();
+}
 
-                if (total > 0) {
-                    sep.div(total);
-                    if (sep.mag() > 0) {
-                        sep.setMag(maxSpeed);
-                        sep.sub(this.vel);
-                        sep.limit(CONFIG.maxForce * 2); 
-                    }
+// presets
+for (const P of PRESETS) {
+  const b = document.createElement('button'); b.className = 'chip'; b.dataset.id = P.id;
+  b.innerHTML = `${P.name}<small>${P.zh}</small>`;
+  b.addEventListener('click', () => applyPreset(P));
+  $('presets').appendChild(b);
+}
+function markPreset(id) { document.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.id === id)); }
+function applyPreset(P) {
+  const keep = { trails: CONFIG.trails, rays: CONFIG.rays, plankton: CONFIG.plankton, debug: CONFIG.debug };
+  Object.assign(CONFIG, structuredClone(DEFAULTS), keep, P.v);
+  if (P.setup === 'reef') {
+    rocks = [];
+    const k = Math.max(3, Math.round(W * H / 260000));
+    for (let r = 0; r < k; r++) rocks.push(makeRock(W * (0.12 + 0.76 * Math.random()), H * (0.15 + 0.7 * Math.random()), 26 + Math.random() * 34));
+  }
+  setFishCount(CONFIG.agentCount); setPredatorCount(CONFIG.predatorCount);
+  syncUI(); markPreset(P.id); saveState();
+  toast(`Preset · ${P.name} ${P.zh}`);
+}
 
-                    ali.div(total);
-                    ali.setMag(maxSpeed);
-                    ali.sub(this.vel);
-                    ali.limit(CONFIG.maxForce);
+// dock
+const ICONS = {
+  wave: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="12" r="6" opacity=".7"/><circle cx="12" cy="12" r="9.8" opacity=".4"/></svg>',
+  panic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.3" stroke-linecap="round"/></svg>',
+  lure: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v7" /><circle cx="12" cy="14" r="4"/><path d="M5 7l3 3M19 7l-3 3" stroke-linecap="round"/></svg>',
+  food: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="8" cy="8" r="2"/><circle cx="15" cy="6" r="1.6"/><circle cx="12" cy="13" r="2.2"/><circle cx="7" cy="17" r="1.5"/><circle cx="17" cy="15" r="1.8"/></svg>',
+  rock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 17l2.5-7 5-4 5.5 2 3 6-2 4H6z" stroke-linejoin="round"/></svg>',
+  shark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M2 13c4-3 10-4 15-2l4-3-1 5 1 4-4-3c-5 2-11 1-15-1z"/><path d="M10 10.5 12 5l2 5.2"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg>',
+  clear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/></svg>',
+  panel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/></svg>',
+};
+const TOOLS = [
+  { id: 'wave', label: '衝擊波', key: '1' }, { id: 'panic', label: '恐慌源', key: '2' }, { id: 'lure', label: '誘餌', key: '3' },
+  { id: 'food', label: '飼料', key: '4' }, { id: 'rock', label: '岩石', key: '5' }, { id: 'shark', label: '鯊魚', key: '6' },
+];
+const dock = $('dock');
+for (const T of TOOLS) {
+  const b = document.createElement('button'); b.className = 'tool'; b.dataset.tool = T.id; b.title = `${T.label} (${T.key})`;
+  b.innerHTML = `${ICONS[T.id]}<span>${T.label}</span><kbd>${T.key}</kbd>`;
+  b.addEventListener('click', () => setTool(T.id));
+  dock.appendChild(b);
+}
+dock.insertAdjacentHTML('beforeend', '<div class="sep"></div>');
+function dockBtn(id, icon, label, title, fn) {
+  const b = document.createElement('button'); b.className = 'tool'; b.id = id; b.title = title;
+  b.innerHTML = `${icon}<span>${label}</span>`; b.addEventListener('click', fn); dock.appendChild(b); return b;
+}
+const pauseBtn = dockBtn('btn-pause', ICONS.pause, '暫停', 'Pause (Space)', () => setPaused(!paused));
+const speedBtn = dockBtn('btn-speed', '<svg viewBox="0 0 24 24"><text x="12" y="16.5" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor" font-family="ui-monospace, monospace">1×</text></svg>', '速度', 'Simulation speed', cycleSpeed);
+dockBtn('btn-clear', ICONS.clear, '清除', 'Clear rocks, food, lures, sharks (C)', clearObjects);
+dockBtn('btn-panel', ICONS.panel, '面板', 'Toggle panel (H)', togglePanel);
 
-                    coh.div(total);
-                    coh.sub(this.pos);
-                    coh.setMag(maxSpeed);
-                    coh.sub(this.vel);
-                    coh.limit(CONFIG.maxForce);
-                }
+function setTool(id) { tool = id; document.querySelectorAll('.tool[data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === id)); }
+function setPaused(v) {
+  paused = v; document.body.classList.toggle('paused', paused);
+  pauseBtn.innerHTML = `${paused ? ICONS.play : ICONS.pause}<span>${paused ? '繼續' : '暫停'}</span>`;
+}
+const SPEEDS = [0.5, 1, 2, 3];
+function cycleSpeed() {
+  speedMult = SPEEDS[(SPEEDS.indexOf(speedMult) + 1) % SPEEDS.length];
+  speedBtn.querySelector('text').textContent = (speedMult === 0.5 ? '½' : speedMult) + '×';
+  toast(`Speed ${speedMult}×`);
+}
+function clearObjects() {
+  rocks = []; foods = []; lures = []; waves = [];
+  CONFIG.predatorCount = 0; setPredatorCount(0); syncUI(); saveState();
+  toast('Cleared 已清除物件');
+}
+function togglePanel() { $('panel').classList.toggle('collapsed'); }
+$('btn-collapse').addEventListener('click', togglePanel);
+$('btn-reset').addEventListener('click', () => { init(); toast('Reset 重生'); });
+$('btn-defaults').addEventListener('click', () => applyPreset(PRESETS[0]));
+$('btn-share').addEventListener('click', async () => {
+  saveState(true);
+  try { await navigator.clipboard.writeText(location.href); toast('已複製含設定的連結'); }
+  catch { toast('無法存取剪貼簿；設定已寫入網址列'); }
+});
 
-                sep.mult(CONFIG.separationWeight * this.profile.separation);
-                ali.mult(CONFIG.alignmentWeight * this.profile.alignment);
-                coh.mult(CONFIG.cohesionWeight * CONFIG.groupAffinity * this.profile.cohesion);
+let toastTimer = 0;
+function toast(msg) {
+  const el = $('toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 1600);
+}
+function dismissHint() { $('hint').classList.add('hide'); }
+setTimeout(dismissHint, 9000);
 
-                if (leaderCount > 0) {
-                    leaderForce.div(leaderCount);
-                    leaderForce.setMag(maxSpeed);
-                    leaderForce.sub(this.vel);
-                    leaderForce.limit(CONFIG.maxForce);
-                    leaderForce.mult(CONFIG.leaderInfluence * 2.0); 
-                    this.acc.add(leaderForce);
-                }
+// ---------------------------------------------------------------- input
+function nearestFish(x, y, r) {
+  let best = -1, bd = r * r;
+  for (let i = 0; i < n; i++) { const d = (px[i] - x) ** 2 + (py[i] - y) ** 2; if (d < bd) { bd = d; best = i; } }
+  return best;
+}
+let activePointer = null;
+canvas.addEventListener('pointerdown', e => {
+  dismissHint();
+  const x = e.clientX, y = e.clientY;
+  canvas.setPointerCapture(e.pointerId); activePointer = e.pointerId;
+  if (e.button === 2) { Object.assign(panicHold, { active: true, x, y }); return; }
+  if (e.shiftKey) { lures.push({ x, y, life: 1 }); return; }
+  if (CONFIG.debug) { const f = nearestFish(x, y, 24); if (f >= 0) { focus = f; return; } }
+  switch (tool) {
+    case 'wave': waves.push({ x, y, r: 0, maxR: 240 + CONFIG.disturbanceStrength * 6 }); break;
+    case 'panic': Object.assign(panicHold, { active: true, x, y }); break;
+    case 'lure': lures.push({ x, y, life: 1 }); break;
+    case 'food': dropFood(x, y, 8); Object.assign(foodHold, { active: true, x, y, t: 1 }); break;
+    case 'rock': {
+      const hit = rocks.findIndex(R => Math.hypot(R.x - x, R.y - y) < R.r);
+      if (hit >= 0) rocks.splice(hit, 1);
+      else if (rocks.length < 40) rocks.push(makeRock(x, y, 24 + Math.random() * 28));
+      break;
+    }
+    case 'shark': {
+      const hit = predators.findIndex(P => Math.hypot(P.x - x, P.y - y) < 32);
+      if (hit >= 0) predators.splice(hit, 1);
+      else if (predators.length < 8) predators.push(makePredator(x, y));
+      CONFIG.predatorCount = predators.length; syncUI(); saveState();
+      break;
+    }
+  }
+});
+canvas.addEventListener('pointermove', e => {
+  if (panicHold.active) { panicHold.x = e.clientX; panicHold.y = e.clientY; }
+  if (foodHold.active) { foodHold.x = e.clientX; foodHold.y = e.clientY; }
+});
+function release() { panicHold.active = false; foodHold.active = false; activePointer = null; }
+window.addEventListener('pointerup', release);
+window.addEventListener('pointercancel', release);
+window.addEventListener('blur', release);
+canvas.addEventListener('contextmenu', e => e.preventDefault());
 
-                const chaosBias = CONFIG.chaos * this.profile.chaos;
-                if (chaosBias > 0) {
-                    let noise = Vector.random2D();
-                    noise.mult(chaosBias * 0.5);
-                    this.acc.add(noise);
-                }
+window.addEventListener('keydown', e => {
+  if (e.target instanceof HTMLInputElement && e.target.type !== 'range') return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const T = TOOLS.find(t => t.key === e.key);
+  if (T) { setTool(T.id); return; }
+  switch (e.key.toLowerCase()) {
+    case ' ': e.preventDefault(); setPaused(!paused); break;
+    case '.': if (paused) { step(); } break;
+    case 'r': init(); toast('Reset 重生'); break;
+    case 'h': togglePanel(); break;
+    case 'c': clearObjects(); break;
+    case 'd': CONFIG.debug = CONFIG.debug ? 0 : 1; syncUI(); break;
+    case 't': CONFIG.trails = CONFIG.trails ? 0 : 1; if (!CONFIG.trails) tctx.clearRect(0, 0, W, H); syncUI(); break;
+  }
+});
 
-                // --- NEW INTERACTION LOGIC ---
-                
-                // 1. Disturbance (Instant Shockwave)
-                for (let dist of disturbances) {
-                    // Only affects agent for the first few frames of the disturbance life
-                    if (dist.age < 5) {
-                        let d = Vector.dist(this.pos, dist.pos);
-                        if (d < 200) { // Shockwave radius
-                            let diff = Vector.sub(this.pos, dist.pos);
-                            diff.normalize();
-                            // Very strong impulse force
-                            let strength = CONFIG.disturbanceStrength * 5.0; 
-                            diff.mult(strength);
-                            this.acc.add(diff);
-                        }
-                    }
-                }
+// ---------------------------------------------------------------- persistence (URL hash)
+const STATE_KEYS = Object.keys(DEFAULTS).filter(k => k !== 'speciesWeights' && k !== 'debug');
+let saveTimer = 0;
+function saveState(now) {
+  const write = () => {
+    const q = new URLSearchParams();
+    for (const k of STATE_KEYS) if (CONFIG[k] !== DEFAULTS[k]) q.set(k, +CONFIG[k].toFixed(3));
+    if (CONFIG.speciesWeights.some((w, i) => w !== DEFAULTS.speciesWeights[i])) q.set('mix', CONFIG.speciesWeights.join('.'));
+    const s = q.toString();
+    try { window.history.replaceState(null, "", s ? "#" + s : location.pathname + location.search); } catch { }
+  };
+  clearTimeout(saveTimer);
+  now ? write() : (saveTimer = setTimeout(write, 400));
+}
+function loadState() {
+  try {
+    const q = new URLSearchParams(location.hash.slice(1));
+    for (const k of STATE_KEYS) if (q.has(k)) { const v = parseFloat(q.get(k)); if (Number.isFinite(v)) CONFIG[k] = v; }
+    if (q.has('mix')) { const m = q.get('mix').split('.').map(Number); if (m.length === 5 && m.every(Number.isFinite)) CONFIG.speciesWeights = m; }
+  } catch { }
+}
 
-                // 2. Panic (Continuous Repulsion)
-                if (mouseState.right && mouseState.pos) {
-                    let d = Vector.dist(this.pos, mouseState.pos);
-                    if (d < 150) {
-                        let diff = Vector.sub(this.pos, mouseState.pos);
-                        diff.normalize();
-                        // Continuous panic force
-                        diff.mult(CONFIG.disturbanceStrength * 0.2); 
-                        this.acc.add(diff);
-                        this.state = 'panic';
-                    } else {
-                        if(this.state === 'panic') this.state = 'normal';
-                    }
-                } else {
-                    if(this.state === 'panic') this.state = 'normal';
-                }
+// ---------------------------------------------------------------- boot
+loadState();
+if (window.innerWidth <= 720) $('panel').classList.add('collapsed');
+window.addEventListener('resize', resize);
+resize();
+syncUI();
+setTool('wave');
+if (!location.hash) markPreset('default');
+init();
+requestAnimationFrame(frame);
 
-                // 3. Attraction (Temporary Pull)
-                for (let attr of attractors) {
-                    let d = Vector.dist(this.pos, attr.pos);
-                    if (d < 300) { // Attraction range
-                        let diff = Vector.sub(attr.pos, this.pos);
-                        diff.normalize();
-                        // Strength based on attractor life
-                        let strength = CONFIG.disturbanceStrength * 0.3 * attr.life; 
-                        diff.mult(strength);
-                        this.acc.add(diff);
-                    }
-                }
-
-                this.acc.add(sep);
-                this.acc.add(ali);
-                this.acc.add(coh);
-            }
-
-            update() {
-                const maxSpeed = CONFIG.maxSpeed * this.profile.speed;
-                let desiredVel = this.vel.copy().add(this.acc);
-                desiredVel.limit(maxSpeed); 
-
-                let inertia = Math.min(0.99, CONFIG.inertia * this.profile.inertia);
-                // If in panic, reduce inertia (more erratic) regardless of profile
-                if (this.state === 'panic') inertia *= 0.5;
-
-                this.vel.x = this.vel.x * inertia + desiredVel.x * (1 - inertia);
-                this.vel.y = this.vel.y * inertia + desiredVel.y * (1 - inertia);
-                
-                this.vel.limit(maxSpeed * (this.state === 'panic' ? 1.5 : 1.0)); 
-
-                this.pos.add(this.vel);
-                this.acc.mult(0);
-                this.edges(canvas.width, canvas.height);
-            }
-
-            draw(ctx) {
-                let angle = this.vel.heading();
-                
-                ctx.save();
-                ctx.translate(this.pos.x, this.pos.y);
-                ctx.rotate(angle);
-
-                if (this.state === 'panic') {
-                    ctx.fillStyle = '#ef4444'; // Red
-                } else if (this.isLeader) {
-                    ctx.fillStyle = '#facc15'; // Gold
-                } else {
-                    ctx.fillStyle = `hsla(${this.hue}, 80%, 60%, 1)`;
-                }
-
-                let size = this.isLeader ? this.r * 1.6 : this.r;
-                let tail = size * 1.5;
-
-                ctx.beginPath();
-
-                ctx.moveTo(size * 2, 0);
-                ctx.quadraticCurveTo(0, -size, -size, -size * 0.5);
-                ctx.lineTo(-size * 1.5, -tail);
-                ctx.lineTo(-size * 2, 0);
-                ctx.lineTo(-size * 1.5, tail);
-                ctx.lineTo(-size, size * 0.5);
-                ctx.quadraticCurveTo(0, size, size * 2, 0);
-                ctx.closePath();
-
-                ctx.fill();
-                
-                if (this.isLeader) {
-                    ctx.strokeStyle = 'rgba(250, 204, 21, 0.3)';
-                    ctx.lineWidth = 2;
-                    ctx.stroke();
-                }
-
-                ctx.restore();
-            }
-        }
-
-        // --- Main System ---
-        const canvas = document.getElementById('simCanvas');
-        const ctx = canvas.getContext('2d');
-        let agents = [];
-        
-        // Interaction States
-        let mouseState = { pos: null, right: false };
-        let disturbances = []; // Array of { pos: Vector, age: int }
-        let attractors = []; // Array of { pos: Vector, life: float (1.0 to 0) }
-
-        let animationId;
-
-        function resize() {
-            canvas.width = window.innerWidth;
-            canvas.height = window.innerHeight;
-        }
-        window.addEventListener('resize', resize);
-        resize();
-
-        function init() {
-            agents = [];
-            disturbances = [];
-            attractors = [];
-            for (let i = 0; i < CONFIG.agentCount; i++) {
-                agents.push(new Agent(i, Math.random() * canvas.width, Math.random() * canvas.height, pickFishProfile()));
-            }
-            updateStats();
-        }
-        
-        function updateStats() {
-            document.getElementById('stat-count').innerText = agents.length;
-        }
-
-        let lastTime = 0;
-        function animate(time) {
-            const deltaTime = time - lastTime;
-            lastTime = time;
-            
-            if (Math.floor(time) % 10 === 0) {
-                document.getElementById('stat-fps').innerText = Math.round(1000/deltaTime) || 60;
-            }
-
-            // Background with trails
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.3)'; 
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-            // --- Process & Render Interactions ---
-
-            // 1. Update & Draw Disturbances (Shockwaves)
-            for (let i = disturbances.length - 1; i >= 0; i--) {
-                let dist = disturbances[i];
-                dist.age++;
-                
-                // Visual: Expanding ring
-                let alpha = 1.0 - (dist.age / 30);
-                if (alpha <= 0) {
-                    disturbances.splice(i, 1);
-                    continue;
-                }
-                
-                ctx.beginPath();
-                ctx.arc(dist.pos.x, dist.pos.y, dist.age * 8, 0, Math.PI * 2);
-                ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
-                ctx.lineWidth = 2;
-                ctx.stroke();
-            }
-
-            // 2. Update & Draw Attractors (Gravity Wells)
-            for (let i = attractors.length - 1; i >= 0; i--) {
-                let attr = attractors[i];
-                attr.life -= 0.005; // Fade out speed
-                
-                if (attr.life <= 0) {
-                    attractors.splice(i, 1);
-                    continue;
-                }
-
-                // Visual: Pulsing Green Circle
-                ctx.beginPath();
-                ctx.arc(attr.pos.x, attr.pos.y, 20 + Math.sin(time * 0.01) * 5, 0, Math.PI * 2);
-                ctx.fillStyle = `rgba(16, 185, 129, ${attr.life * 0.4})`;
-                ctx.fill();
-                
-                // Outer range indicator
-                ctx.beginPath();
-                ctx.arc(attr.pos.x, attr.pos.y, 300 * attr.life, 0, Math.PI * 2);
-                ctx.strokeStyle = `rgba(16, 185, 129, ${attr.life * 0.1})`;
-                ctx.stroke();
-            }
-
-            // 3. Draw Panic Source (If Right holding)
-            if (mouseState.right && mouseState.pos) {
-                ctx.beginPath();
-                ctx.arc(mouseState.pos.x, mouseState.pos.y, 150, 0, Math.PI * 2);
-                ctx.fillStyle = 'rgba(239, 68, 68, 0.15)'; // Red tint
-                ctx.strokeStyle = 'rgba(239, 68, 68, 0.3)';
-                ctx.fill();
-                ctx.stroke();
-            }
-
-            // Process Agents
-            for (let agent of agents) {
-                agent.flock(agents, mouseState, disturbances, attractors);
-                agent.update();
-                agent.draw(ctx);
-            }
-
-            animationId = requestAnimationFrame(animate);
-        }
-
-        // --- Input Handlers (Updated Logic) ---
-        
-        canvas.addEventListener('mousemove', e => {
-            mouseState.pos = new Vector(e.clientX, e.clientY);
-        });
-
-        canvas.addEventListener('mousedown', e => {
-            const pos = new Vector(e.clientX, e.clientY);
-            mouseState.pos = pos;
-
-            if (e.shiftKey) {
-                // Shift + Click = Attraction
-                attractors.push({ pos: pos, life: 1.0 });
-            } else if (e.button === 0) {
-                // Left Click = Disturbance (Instant Shockwave)
-                disturbances.push({ pos: pos, age: 0 });
-            } else if (e.button === 2) {
-                // Right Hold = Panic
-                mouseState.right = true;
-            }
-        });
-
-        canvas.addEventListener('mouseup', e => {
-            if (e.button === 2) mouseState.right = false;
-        });
-        
-        canvas.addEventListener('contextmenu', e => e.preventDefault());
-
-        // --- UI Binding Helper ---
-        const bind = (id, key, displayId) => {
-            const el = document.getElementById(id);
-            el.addEventListener('input', (e) => {
-                const val = parseFloat(e.target.value);
-                CONFIG[key] = val;
-                if(displayId) document.getElementById(displayId).innerText = val;
-            });
-        };
-
-        function updateWeightDisplays() {
-            const normalized = normalizedWeights();
-            normalized.forEach((w, i) => {
-                const el = document.getElementById(`val-type-${i}`);
-                if (el) el.innerText = `${Math.round(w * 100)}%`;
-            });
-        }
-
-        const bindWeight = (id, index) => {
-            const el = document.getElementById(id);
-            el.addEventListener('input', (e) => {
-                CONFIG.speciesWeights[index] = parseFloat(e.target.value);
-                updateWeightDisplays();
-            });
-        };
-
-        // Population
-        document.getElementById('slider-count').addEventListener('input', (e) => {
-            const val = parseInt(e.target.value);
-            CONFIG.agentCount = val;
-            document.getElementById('val-count').innerText = val;
-            const diff = val - agents.length;
-            if (diff > 0) {
-                for(let i=0; i<diff; i++) agents.push(new Agent(agents.length+i, Math.random()*canvas.width, Math.random()*canvas.height, pickFishProfile()));
-            } else if (diff < 0) {
-                agents.splice(val);
-            }
-        });
-
-        // Fish mix weights
-        bindWeight('slider-type-0', 0);
-        bindWeight('slider-type-1', 1);
-        bindWeight('slider-type-2', 2);
-        bindWeight('slider-type-3', 3);
-        bindWeight('slider-type-4', 4);
-        updateWeightDisplays();
-
-        // Boids
-        bind('slider-sep', 'separationWeight', 'val-sep');
-        bind('slider-ali', 'alignmentWeight', 'val-ali');
-        bind('slider-coh', 'cohesionWeight', 'val-coh');
-        bind('slider-affinity', 'groupAffinity', 'val-affinity'); 
-
-        // Physics
-        bind('slider-speed', 'maxSpeed', 'val-speed');
-        bind('slider-inertia', 'inertia', 'val-inertia');
-        bind('slider-rad', 'perceptionRadius', 'val-rad');
-        bind('slider-fov', 'fieldOfView', 'val-fov'); 
-
-        // Emergence
-        bind('slider-chaos', 'chaos', 'val-chaos'); 
-        bind('slider-leader', 'leaderInfluence', 'val-leader'); 
-        bind('slider-disturb', 'disturbanceStrength', 'val-disturb'); 
-
-        document.getElementById('btn-reset').addEventListener('click', init);
-        document.getElementById('btn-debug').addEventListener('click', () => CONFIG.debug = !CONFIG.debug);
-
-        // Start
-        init();
-        animate(0);
-
-    </script>
+// test hooks (harmless in production)
+window.__eco = { CONFIG, stats, step, init, applyPreset: id => applyPreset(PRESETS.find(p => p.id === id)), get n() { return n; }, render: () => render(performance.now(), 1), setPaused };
+</script>
 </body>
 </html>
